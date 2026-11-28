@@ -2,14 +2,16 @@ import { deliverPending, pruneAlerts } from "./alerts/outbox.js";
 import { raiseFor } from "./alerts/raise-for.js";
 import { sweep } from "./checks/run.js";
 import { watchAudit } from "./cloudflare/watch.js";
+import { watchMints } from "./coraxia/mints.js";
 import { pingHeartbeat } from "./heartbeat.js";
 import { pruneEvents } from "./results/store.js";
 import { retryUnnotified } from "./settings/store.js";
 
 /**
- * @typedef {Parameters<typeof sweep>[0] & Parameters<typeof retryUnnotified>[0] & Parameters<typeof watchAudit>[0] & Parameters<typeof pingHeartbeat>[0]} CronEnv
+ * @typedef {Parameters<typeof sweep>[0] & Parameters<typeof retryUnnotified>[0] & Parameters<typeof watchAudit>[0] & Parameters<typeof watchMints>[0] & Parameters<typeof pingHeartbeat>[0]} CronEnv
  * @typedef {{
  *   retryUnnotified: typeof retryUnnotified,
+ *   watchMints: typeof watchMints,
  *   watchAudit: typeof watchAudit,
  *   sweep: typeof sweep,
  *   raiseFor: typeof raiseFor,
@@ -25,7 +27,17 @@ const DAILY = "41 3 * * *";
 const SWEEP_MINUTES = new Set([0, 15, 30, 45]);
 
 /** @type {Deps} */
-const REAL = { retryUnnotified, watchAudit, sweep, raiseFor, pruneEvents, pruneAlerts, deliverPending, pingHeartbeat };
+const REAL = {
+  retryUnnotified,
+  watchMints,
+  watchAudit,
+  sweep,
+  raiseFor,
+  pruneEvents,
+  pruneAlerts,
+  deliverPending,
+  pingHeartbeat,
+};
 
 /**
  * @template T
@@ -56,6 +68,7 @@ export async function runScheduled(env, { cron, scheduledTime }, _ctx, overrides
   const sweeping = daily || (cron === EVERY_FIVE_MINUTES && SWEEP_MINUTES.has(now.getUTCMinutes()));
 
   await attempt("Retrying settings announcements", () => deps.retryUnnotified(env));
+  await attempt("Reading Coraxia's mints", () => deps.watchMints(env, now));
   await attempt("Reading the Cloudflare audit log", () => deps.watchAudit(env, now));
   if (sweeping) {
     const outcome = await attempt("Sweep", () => deps.sweep(env, daily ? "daily" : "sweep"));

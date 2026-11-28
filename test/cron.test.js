@@ -22,6 +22,7 @@ function fakes(overrides = {}) {
     transitions,
     deps: {
       retryUnnotified: async () => void calls.push("retry"),
+      watchMints: async () => void calls.push("mints"),
       watchAudit: async () => void calls.push("audit"),
       pingHeartbeat: async () => calls.push("ping") > 0,
       sweep: async (/** @type {unknown} */ _env, /** @type {string} */ by) => {
@@ -55,14 +56,24 @@ test("minute 15 sweeps and minute 20 doesn't", async () => {
   for (const minute of [5, 20, 55]) {
     const { calls, deps } = fakes();
     await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(minute) }, ctx, deps);
-    expect(calls, `minute ${minute}`).toEqual(["retry", "audit", "deliver", "ping"]);
+    expect(calls, `minute ${minute}`).toEqual(["retry", "mints", "audit", "deliver", "ping"]);
   }
 });
 
 test("the daily run sweeps and prunes", async () => {
   const { calls, deps } = fakes();
   await runScheduled(env, { cron: DAILY, scheduledTime: Date.UTC(2026, 10, 27, 3, 41) }, ctx, deps);
-  expect(calls).toEqual(["retry", "audit", "sweep:daily", "raise", "pruneEvents", "pruneAlerts", "deliver", "ping"]);
+  expect(calls).toEqual([
+    "retry",
+    "mints",
+    "audit",
+    "sweep:daily",
+    "raise",
+    "pruneEvents",
+    "pruneAlerts",
+    "deliver",
+    "ping",
+  ]);
 });
 
 test("every run retries unnotified settings changes", async () => {
@@ -88,7 +99,7 @@ test("a sweep that throws still delivers pending alerts", async () => {
     },
   });
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(15) }, ctx, deps);
-  expect(calls).toEqual(["retry", "audit", "sweep:sweep", "deliver", "ping"]);
+  expect(calls).toEqual(["retry", "mints", "audit", "sweep:sweep", "deliver", "ping"]);
   expect(log).toHaveBeenCalledWith("Sweep failed", "boom");
 });
 
@@ -103,13 +114,13 @@ test("a failing step doesn't stop the daily steps after it", async () => {
     },
   });
   await runScheduled(env, { cron: DAILY, scheduledTime: at(41) }, ctx, deps);
-  expect(calls).toEqual(["audit", "sweep:daily", "raise", "pruneAlerts", "deliver", "ping"]);
+  expect(calls).toEqual(["mints", "audit", "sweep:daily", "raise", "pruneAlerts", "deliver", "ping"]);
 });
 
 test("a sweep's failing transitions are raised before delivery", async () => {
   const { calls, raised, transitions, deps } = fakes();
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(30) }, ctx, deps);
-  expect(calls).toEqual(["retry", "audit", "sweep:sweep", "raise", "deliver", "ping"]);
+  expect(calls).toEqual(["retry", "mints", "audit", "sweep:sweep", "raise", "deliver", "ping"]);
   expect(raised).toEqual(transitions);
 });
 
@@ -148,7 +159,7 @@ test("the audit-log step's failure doesn't stop the sweep or delivery", async ()
     },
   });
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(15) }, ctx, deps);
-  expect(calls).toEqual(["retry", "sweep:sweep", "raise", "deliver", "ping"]);
+  expect(calls).toEqual(["retry", "mints", "sweep:sweep", "raise", "deliver", "ping"]);
   expect(log).toHaveBeenCalledWith("Reading the Cloudflare audit log failed", "cloudflare down");
 });
 
@@ -159,6 +170,7 @@ test("the heartbeat is pinged at the end of every run, even when every other ste
   };
   const { calls, deps } = fakes({
     retryUnnotified: boom,
+    watchMints: boom,
     watchAudit: boom,
     sweep: boom,
     pruneEvents: boom,
@@ -178,4 +190,20 @@ test("a throwing heartbeat doesn't fail the run", async () => {
   });
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, deps);
   expect(log).toHaveBeenCalledWith("Pinging the heartbeat failed", "better stack");
+});
+
+test("the mints are read before the audit log on every run, and a failed read doesn't stop the rest", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  for (const cron of [EVERY_FIVE, DAILY]) {
+    const { calls, deps } = fakes({
+      watchMints: async () => {
+        calls.push("mints");
+        throw new Error("coraxia down");
+      },
+    });
+    await runScheduled(env, { cron, scheduledTime: at(20) }, ctx, deps);
+    expect(calls.indexOf("mints")).toBeGreaterThan(-1);
+    expect(calls.indexOf("mints")).toBeLessThan(calls.indexOf("audit"));
+    expect(calls).toContain("deliver");
+  }
 });

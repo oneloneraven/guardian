@@ -15,6 +15,7 @@ export async function loadTitles(env) {
   const titles = new Map([
     ["record-accepted", "Accepted record"],
     ["audit-log", "Cloudflare audit log"],
+    ["mints-read", "Coraxia mints"],
   ]);
   if ("standard" in loaded) {
     for (const check of /** @type {{ id: string, title?: string }[]} */ (loaded.standard.checks ?? [])) {

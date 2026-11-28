@@ -16,8 +16,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["alerts", "security_events", "cursors", "results", "known_tokens", "settings"].map(table =>
-      env.DB.prepare(`DELETE FROM ${table}`),
+    ["alerts", "security_events", "cursors", "results", "known_tokens", "settings", "mints", "pending_joins"].map(
+      table => env.DB.prepare(`DELETE FROM ${table}`),
     ),
   );
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('check-alerts', ?1)")
@@ -134,4 +134,89 @@ test("two different entries both alert", async () => {
   await watchAudit(config, NOW);
   await deliverPending(config);
   expect(posted).toHaveLength(2);
+});
+
+/** @param {string} id @param {string} script @param {number} [ago] */
+const deploy = (id, script, tokenId, ago = 2) =>
+  raw(id, {
+    actor: { type: "account", context: "api", token_id: tokenId, token_name: "minted" },
+    resource: { id: script, type: "script", product: "workers", scope: "accounts" },
+    action: {
+      type: "update",
+      result: "success",
+      description: "Deploy",
+      time: new Date(NOW - ago * MINUTE).toISOString(),
+    },
+  });
+
+/** @param {string} tokenId @param {string} [repo] */
+const addMint = (tokenId, repo = "oneloneraven/guardian") =>
+  env.DB.prepare(
+    `INSERT INTO mints (sequence, token_id, repo, environment, run_id, run_attempt, approval_id, created_at, expires_at, first_seen_at)
+     VALUES (1, ?1, ?2, 'production', 7, 1, 'ap', '2026-11-28T11:00:00.000Z', '2026-11-28T11:30:00.000Z', '2026-11-28T11:00:00.000Z')`,
+  )
+    .bind(tokenId, repo)
+    .run();
+const pending = async () => (await env.DB.prepare("SELECT entry_id FROM pending_joins").all()).results.length;
+
+test("an action by a minted token on its own Worker is recorded", async () => {
+  await addMint("m1");
+  const posted = cloudflare([deploy("w", "guardian-production", "m1")]);
+  await watchAudit(config, NOW);
+  await deliverPending(config);
+  expect(posted).toEqual([]);
+  expect(await count("1 = 1")).toBe(0);
+  expect(await pending()).toBe(0);
+  expect((await env.DB.prepare("SELECT used_at FROM mints").first())?.used_at).toBe(
+    new Date(NOW - 2 * MINUTE).toISOString(),
+  );
+});
+
+test("a minted token deploying another repository's Worker alerts", async () => {
+  await addMint("m1");
+  const posted = cloudflare([deploy("w", "coraxia-production", "m1")]);
+  await watchAudit(config, NOW);
+  await deliverPending(config);
+  expect(posted).toEqual(["`minted` deployed Worker `coraxia-production`"]);
+});
+
+test("an action whose mint arrives on the next read joins without alerting", async () => {
+  const posted = cloudflare([deploy("w", "guardian-production", "m1")]);
+  await watchAudit(config, NOW, {}, true);
+  expect(await pending()).toBe(1);
+  expect(await count("1 = 1")).toBe(0);
+  await addMint("m1");
+  await watchAudit(config, NOW + 5 * MINUTE, {}, true);
+  await deliverPending(config);
+  expect(posted).toEqual([]);
+  expect(await pending()).toBe(0);
+  expect(await count("1 = 1")).toBe(0);
+  expect((await env.DB.prepare("SELECT used_at FROM mints").first())?.used_at).not.toBeNull();
+});
+
+test("an unknown token alerts only after a full read and an hour", async () => {
+  const posted = cloudflare([deploy("w", "guardian-production", "ghost", 5)]);
+  await watchAudit(config, NOW, {}, true);
+  expect(await count("1 = 1")).toBe(0);
+  await watchAudit(config, NOW + 30 * MINUTE, {}, true);
+  expect(await count("1 = 1")).toBe(0);
+  await watchAudit(config, NOW + 90 * MINUTE, {}, false);
+  expect(await count("1 = 1")).toBe(0);
+  expect(await pending()).toBe(1);
+  await watchAudit(config, NOW + 95 * MINUTE, {}, true);
+  await deliverPending(config);
+  expect(await count("kind = 'cloudflare'")).toBe(1);
+  expect(posted).toEqual(["Cloudflare action by an unknown token `ghost`"]);
+  expect(await pending()).toBe(0);
+});
+
+test("a known token still classifies as before", async () => {
+  await env.DB.prepare(
+    "INSERT INTO known_tokens (token_id, name, purpose, repository) VALUES ('d', 'Deploy', 'Deploys Guardian', 'guardian')",
+  ).run();
+  const posted = cloudflare([deploy("ok", "guardian-production", "d"), deploy("bad", "coraxia-production", "d")]);
+  await watchAudit(config, NOW, {}, true);
+  await deliverPending(config);
+  expect(await pending()).toBe(0);
+  expect(posted).toEqual(["`minted` deployed Worker `coraxia-production`"]);
 });

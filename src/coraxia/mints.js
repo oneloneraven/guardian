@@ -74,7 +74,7 @@ function validPage(body, after) {
  * @param {MintsEnv} env
  * @param {typeof fetch} [fetchImpl]
  * @param {Date | string | number} [now]
- * @returns {Promise<{ read: number } | { unreadable: string }>}
+ * @returns {Promise<{ read: number, complete: boolean } | { unreadable: string }>}
  */
 export async function readMints(env, fetchImpl = fetch, now = new Date()) {
   const { CORAXIA_URL: base, MINTS_CLIENT_ID: id, MINTS_CLIENT_SECRET: secret } = env;
@@ -84,6 +84,7 @@ export async function readMints(env, fetchImpl = fetch, now = new Date()) {
   let after = Number.parseInt(String(row?.position ?? "0"), 10);
   if (!Number.isSafeInteger(after) || after < 0) after = 0;
   let read = 0;
+  let complete = false;
   for (let page = 0; page < MAX_PAGES; page++) {
     const query = new URLSearchParams({ after: String(after), limit: String(LIMIT) });
     let response;
@@ -138,9 +139,12 @@ export async function readMints(env, fetchImpl = fetch, now = new Date()) {
       read += valid.mints.length;
     }
     after = valid.next;
-    if (valid.mints.length < LIMIT) break;
+    if (valid.mints.length < LIMIT) {
+      complete = true;
+      break;
+    }
   }
-  return { read };
+  return { read, complete };
 }
 
 /**
@@ -149,7 +153,7 @@ export async function readMints(env, fetchImpl = fetch, now = new Date()) {
  * @param {MintsEnv & Parameters<typeof raiseFor>[0]} env
  * @param {Date | string | number} now
  * @param {typeof fetch} [fetchImpl]
- * @returns {Promise<import("../checks/result.js").Result>}
+ * @returns {Promise<import("../checks/result.js").Result & { complete: boolean }>}
  */
 export async function watchMints(env, now, fetchImpl = fetch) {
   const at = new Date(now).toISOString();
@@ -159,7 +163,8 @@ export async function watchMints(env, now, fetchImpl = fetch) {
     "read" in read
       ? { status: "pass", reason: "", link: null }
       : { status: "unknown", reason: read.unreadable, link: null };
+  const complete = "read" in read && read.complete;
   const transition = await saveResult(env, { target: "coraxia", check: "mints-read", result, by: "sweep", at });
   await raiseFor(env, [transition]);
-  return result;
+  return { ...result, complete };
 }

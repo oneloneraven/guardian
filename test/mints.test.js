@@ -63,7 +63,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("mirroring", () => {
   test("mints are mirrored in sequence and the cursor moves", async () => {
     const { fetchImpl, urls } = coraxia([mint(1), mint(2), mint(3, { approvalId: null, environment: "preview" })]);
-    expect(await readMints(config, fetchImpl, "2026-11-28T12:00:00.000Z")).toEqual({ read: 3 });
+    expect(await readMints(config, fetchImpl, "2026-11-28T12:00:00.000Z")).toEqual({ read: 3, complete: true });
     expect((await stored()).map(row => [row.sequence, row.token_id, row.environment, row.approval_id])).toEqual([
       [1, "token-1", "production", "approval-1"],
       [2, "token-2", "production", "approval-2"],
@@ -90,7 +90,7 @@ describe("mirroring", () => {
   test("it pages until a page is under the limit, and the cursor stays in step with the inserts", async () => {
     const all = Array.from({ length: 1203 }, (_, index) => mint(index + 1));
     const { fetchImpl, urls } = coraxia(all);
-    expect(await readMints(config, fetchImpl)).toEqual({ read: 1203 });
+    expect(await readMints(config, fetchImpl)).toEqual({ read: 1203, complete: true });
     expect((await stored()).length).toBe(1203);
     expect(await cursor()).toBe("1203");
     expect(urls.map(url => new URL(url).searchParams.get("after"))).toEqual(["0", "500", "1000"]);
@@ -100,11 +100,11 @@ describe("mirroring", () => {
     const { fetchImpl, urls } = coraxia([mint(1), mint(2)]);
     await readMints(config, fetchImpl);
     const first = await stored();
-    expect(await readMints(config, fetchImpl)).toEqual({ read: 0 });
+    expect(await readMints(config, fetchImpl)).toEqual({ read: 0, complete: true });
     expect(await stored()).toEqual(first);
     expect(urls.at(-1)).toContain("after=2");
     const more = coraxia([mint(1), mint(2), mint(3)]);
-    expect(await readMints(config, more.fetchImpl)).toEqual({ read: 1 });
+    expect(await readMints(config, more.fetchImpl)).toEqual({ read: 1, complete: true });
     expect((await stored()).length).toBe(3);
     expect(await cursor()).toBe("3");
   });

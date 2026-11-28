@@ -13,6 +13,7 @@ export async function raiseFor(env, transitions) {
   const titles = new Map([
     ["record-accepted", "Accepted record"],
     ["audit-log", "Cloudflare audit log"],
+    ["mints-read", "Coraxia mints"],
   ]);
   if ("standard" in loaded) {
     for (const check of /** @type {{ id: string, title?: string }[]} */ (loaded.standard.checks ?? [])) {

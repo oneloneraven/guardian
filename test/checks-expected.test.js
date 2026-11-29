@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import recordBare from "./fixtures/record-bare.json?raw";
 import recordGuardian from "./fixtures/record-guardian.json?raw";
 import standardText from "./fixtures/standard-v1.18.0.json?raw";
+import tagStandardText from "./fixtures/standard-v1.22.0.json?raw";
 import { expectedFor, parseRecord, RecordError, whenHolds } from "../src/checks/expected.js";
 
 const standard = JSON.parse(standardText);
@@ -113,4 +114,18 @@ test("parseRecord ignores exceptions and refuses version 2", () => {
   expect(() => parseRecord(JSON.stringify({ version: 2, modules: [] }))).toThrow(RecordError);
   expect(() => parseRecord("{nope")).toThrow(RecordError);
   expect(() => parseRecord(JSON.stringify({ version: 1, modules: "core" }))).toThrow(RecordError);
+});
+
+test("the tag ruleset comes from the standard, and is absent from one that predates it", () => {
+  const withTag = expected({ standard: JSON.parse(tagStandardText) });
+  expect(withTag.tagRuleset).toMatchObject({ name: "release-tag-protection", expected: true });
+  expect(withTag.tagRuleset?.include).toEqual(["refs/tags/v*"]);
+  expect(withTag.tagRuleset?.rules).toEqual(["creation", "update", "deletion"]);
+  expect(expected().tagRuleset).toBeNull();
+});
+
+test("the tag ruleset isn't expected on a private repository on the free plan", () => {
+  const standardWithTag = JSON.parse(tagStandardText);
+  expect(expected({ standard: standardWithTag, visibility: "private", plan: "free" }).tagRuleset?.expected).toBe(false);
+  expect(expected({ standard: standardWithTag, visibility: "private", plan: "team" }).tagRuleset?.expected).toBe(true);
 });

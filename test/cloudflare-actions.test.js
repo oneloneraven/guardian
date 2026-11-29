@@ -24,8 +24,19 @@ const known = [
   { tokenId: "t-infra", name: "infra", purpose: "Guardian infra apply", repository: null },
   { tokenId: "t-coraxia", name: "coraxia", purpose: "Coraxia infra apply", repository: null },
 ];
-const run = (/** @type {any} */ over, /** @type {string} */ coraxia = "t-coraxia") =>
-  classify(entry(over), known, coraxia);
+const mint = (/** @type {string} */ repo, /** @type {string} */ environment, /** @type {string} */ tokenId) => ({
+  tokenId,
+  name: "mint 1",
+  purpose: environment,
+  repository: repo.split("/")[1],
+  mint: { repo, environment },
+});
+const mints = [
+  mint("oneloneraven/coraxia", "infra", "m-coraxia-infra"),
+  mint("oneloneraven/coraxia", "production", "m-coraxia-production"),
+  mint("oneloneraven/guardian", "infra", "m-guardian-infra"),
+];
+const run = (/** @type {any} */ over) => classify(entry(over), [...mints, ...known]);
 
 test("API token changes alert", () => {
   for (const actionType of ["create", "update", "delete"]) {
@@ -158,17 +169,30 @@ test('a dashboard change shows "a dashboard user"', () => {
   expect(result.text).not.toContain("@");
 });
 
-test("Coraxia's apply token changing Access is info", () => {
+test("an infra mint of Coraxia changing Access is info", () => {
   const result = run({
     product: "access",
     resourceType: "application",
-    tokenId: "t-coraxia",
+    tokenId: "m-coraxia-infra",
     description: "Update app",
   });
   expect(result).toEqual({ level: "info", text: "Coraxia changed access `res-1`: Update app" });
-  expect(run({ product: "turnstile", resourceType: "widget", tokenId: "t-coraxia" }).level).toBe("info");
-  expect(run({ product: "access", resourceType: "application", tokenId: "t-coraxia" }, "").level).toBe("alert");
-  expect(run({ product: "api_tokens", resourceType: "token", tokenId: "t-coraxia" }).level).toBe("alert");
+  expect(run({ product: "turnstile", resourceType: "widget", tokenId: "m-coraxia-infra" }).level).toBe("info");
+});
+
+test("the same change by any other token alerts", () => {
+  for (const tokenId of ["m-coraxia-production", "m-guardian-infra", "t-coraxia", "t-infra", ""]) {
+    for (const [product, resourceType] of [
+      ["access", "application"],
+      ["turnstile", "widget"],
+    ]) {
+      expect(run({ product, resourceType, tokenId }).level, `${tokenId} ${product}`).toBe("alert");
+    }
+  }
+  expect(run({ product: "api_tokens", resourceType: "token", tokenId: "m-coraxia-infra" }).level).toBe("alert");
+  expect(
+    run({ product: "access", resourceType: "policy", tokenId: "m-coraxia-infra", actionResult: "failure" }).level,
+  ).toBe("alert");
 });
 
 test("a failure on an alerting row says it tried to", () => {
@@ -182,9 +206,9 @@ test("a failure on an alerting row says it tried to", () => {
     actionResult: "failure",
   });
   expect(deploy).toEqual({ level: "alert", text: "`a user API token` tried to deploy Worker `guardian`" });
-  expect(run({ product: "access", resourceType: "policy", tokenId: "t-coraxia", actionResult: "failure" }).level).toBe(
-    "alert",
-  );
+  expect(
+    run({ product: "access", resourceType: "policy", tokenId: "m-coraxia-infra", actionResult: "failure" }).level,
+  ).toBe("alert");
 });
 
 test("a tokens product alerts as an API token, even with no resource type", () => {

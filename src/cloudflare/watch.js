@@ -10,7 +10,6 @@ import { readAudit, recordAudit } from "./audit.js";
  */
 
 const AUDIT_LINK = "https://dash.cloudflare.com/?to=/:account/audit-log";
-const CORAXIA_PURPOSE = "coraxia infra";
 const PENDING_MS = 60 * 60_000;
 const BROKER_PURPOSE = "coraxia broker";
 
@@ -39,6 +38,7 @@ async function mintToken(env, tokenId) {
     name: `mint ${row.sequence}`,
     purpose: String(row.environment),
     repository: String(row.repo).split("/").slice(1).join("/"),
+    mint: { repo: String(row.repo), environment: String(row.environment) },
   };
 }
 
@@ -66,11 +66,10 @@ async function joinCreation(env, entry) {
  * @param {WatchEnv} env
  * @param {import("./audit.js").AuditEntry} entry
  * @param {import("./actions.js").KnownToken[]} tokens
- * @param {string} coraxia
  * @param {boolean} [force] classify an unmatched token anyway, as before mints were configured
  * @param {string} [broker] the Coraxia broker's token id, whose token creations join to mints
  */
-async function decide(env, entry, tokens, coraxia, force = false, broker = "") {
+async function decide(env, entry, tokens, force = false, broker = "") {
   if (!force && broker && entry.tokenId === broker && isTokenCreation(entry)) {
     await joinCreation(env, entry);
     return true;
@@ -82,7 +81,7 @@ async function decide(env, entry, tokens, coraxia, force = false, broker = "") {
       .bind(entry.time, entry.tokenId)
       .run();
   }
-  const { level, text } = classify(entry, minted ? [minted, ...tokens] : tokens, coraxia);
+  const { level, text } = classify(entry, minted ? [minted, ...tokens] : tokens);
   if (level !== "record")
     await raise(env, { kind: "cloudflare", target: "cloudflare", subject: `cf:${entry.id}`, text });
   return true;
@@ -108,10 +107,9 @@ export async function watchAudit(env, now, overrides = {}, mintsRead = false, mi
   const transition = await saveResult(env, { target: "cloudflare", check: "audit-log", result, by: "sweep", at });
   await deps.raiseFor(env, [transition]);
   const tokens = await knownTokens(env);
-  const coraxia = tokens.find(token => token.purpose.toLowerCase().startsWith(CORAXIA_PURPOSE))?.tokenId ?? "";
   const broker = tokens.find(token => token.purpose.toLowerCase().startsWith(BROKER_PURPOSE))?.tokenId ?? "";
   for (const entry of fresh) {
-    if (await decide(env, entry, tokens, coraxia, !mintsConfigured, broker)) continue;
+    if (await decide(env, entry, tokens, !mintsConfigured, broker)) continue;
     const audited = Number.isNaN(Date.parse(entry.time)) ? at : entry.time;
     await env.DB.prepare(
       "INSERT OR IGNORE INTO pending_joins (entry_id, token_id, audit_time, seen_at, entry) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -119,25 +117,24 @@ export async function watchAudit(env, now, overrides = {}, mintsRead = false, mi
       .bind(entry.id, entry.tokenId, audited, at, JSON.stringify(entry))
       .run();
   }
-  await recheckPending(env, new Date(now).getTime(), tokens, coraxia, mintsRead, !mintsConfigured, broker);
+  await recheckPending(env, new Date(now).getTime(), tokens, mintsRead, !mintsConfigured, broker);
 }
 
 /**
  * @param {WatchEnv} env
  * @param {number} now
  * @param {import("./actions.js").KnownToken[]} tokens
- * @param {string} coraxia
  * @param {boolean} mintsRead
  * @param {boolean} force
  * @param {string} broker
  */
-async function recheckPending(env, now, tokens, coraxia, mintsRead, force, broker) {
+async function recheckPending(env, now, tokens, mintsRead, force, broker) {
   const { results } = await env.DB.prepare(
     "SELECT entry_id, audit_time, entry FROM pending_joins ORDER BY seen_at",
   ).all();
   for (const row of results) {
     const entry = /** @type {import("./audit.js").AuditEntry} */ (JSON.parse(String(row.entry)));
-    const joined = await decide(env, entry, tokens, coraxia, force, broker);
+    const joined = await decide(env, entry, tokens, force, broker);
     const due = mintsRead && now - Date.parse(String(row.audit_time)) > PENDING_MS;
     if (!joined && due) {
       await raise(env, {

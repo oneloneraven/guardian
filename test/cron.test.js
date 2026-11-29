@@ -24,6 +24,7 @@ function fakes(overrides = {}) {
       retryUnnotified: async () => void calls.push("retry"),
       watchMints: async () => void calls.push("mints"),
       watchAudit: async () => void calls.push("audit"),
+      runMintChecks: async () => {},
       pingHeartbeat: async () => calls.push("ping") > 0,
       sweep: async (/** @type {unknown} */ _env, /** @type {string} */ by) => {
         calls.push(`sweep:${by}`);
@@ -246,4 +247,21 @@ test("the audit log is told when the mints are not configured", async () => {
     await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, deps);
   }
   expect(seen).toEqual([false, true]);
+});
+
+test("the mint checks run once mints are configured and not before", async () => {
+  /** @type {unknown[]} */
+  const ran = [];
+  for (const mints of [
+    { status: "unknown", reason: "not-configured", complete: false },
+    { status: "pass", reason: "", complete: true },
+  ]) {
+    const { deps } = fakes({
+      watchMints: async () => /** @type {any} */ (mints),
+      runMintChecks: async (/** @type {unknown} */ _e, /** @type {unknown} */ _n, /** @type {unknown} */ options) =>
+        void ran.push(options),
+    });
+    await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, deps);
+  }
+  expect(ran).toEqual([{ mintsRead: true }]);
 });

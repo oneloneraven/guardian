@@ -2,17 +2,19 @@ import { deliverPending, pruneAlerts } from "./alerts/outbox.js";
 import { raiseFor } from "./alerts/raise-for.js";
 import { sweep } from "./checks/run.js";
 import { watchAudit } from "./cloudflare/watch.js";
+import { runMintChecks } from "./coraxia/checks.js";
 import { watchMints } from "./coraxia/mints.js";
 import { pingHeartbeat } from "./heartbeat.js";
 import { pruneEvents } from "./results/store.js";
 import { retryUnnotified } from "./settings/store.js";
 
 /**
- * @typedef {Parameters<typeof sweep>[0] & Parameters<typeof retryUnnotified>[0] & Parameters<typeof watchAudit>[0] & Parameters<typeof watchMints>[0] & Parameters<typeof pingHeartbeat>[0]} CronEnv
+ * @typedef {Parameters<typeof sweep>[0] & Parameters<typeof retryUnnotified>[0] & Parameters<typeof watchAudit>[0] & Parameters<typeof watchMints>[0] & Parameters<typeof runMintChecks>[0] & Parameters<typeof pingHeartbeat>[0]} CronEnv
  * @typedef {{
  *   retryUnnotified: typeof retryUnnotified,
  *   watchMints: typeof watchMints,
  *   watchAudit: typeof watchAudit,
+ *   runMintChecks: typeof runMintChecks,
  *   sweep: typeof sweep,
  *   raiseFor: typeof raiseFor,
  *   pruneEvents: typeof pruneEvents,
@@ -31,6 +33,7 @@ const REAL = {
   retryUnnotified,
   watchMints,
   watchAudit,
+  runMintChecks,
   sweep,
   raiseFor,
   pruneEvents,
@@ -70,9 +73,9 @@ export async function runScheduled(env, { cron, scheduledTime }, _ctx, overrides
   await attempt("Retrying settings announcements", () => deps.retryUnnotified(env));
   const mints = await attempt("Reading Coraxia's mints", () => deps.watchMints(env, now));
   const mintsRead = mints?.status === "pass" && mints.complete === true;
-  await attempt("Reading the Cloudflare audit log", () =>
-    deps.watchAudit(env, now, {}, mintsRead, mints?.reason !== "not-configured"),
-  );
+  const mintsConfigured = mints?.reason !== "not-configured";
+  await attempt("Reading the Cloudflare audit log", () => deps.watchAudit(env, now, {}, mintsRead, mintsConfigured));
+  if (mintsConfigured) await attempt("Checking Coraxia's mints", () => deps.runMintChecks(env, now, { mintsRead }));
   if (sweeping) {
     const outcome = await attempt("Sweep", () => deps.sweep(env, daily ? "daily" : "sweep"));
     if (outcome) await attempt("Raising alerts", () => deps.raiseFor(env, outcome.transitions));

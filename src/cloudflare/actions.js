@@ -165,3 +165,13 @@ export function classify(entry, knownTokens, coraxiaApplyTokenId) {
     key,
   });
 }
+
+/** @param {AuditEntry} entry */
+export function isTokenCreation(entry) {
+  const key = squash(`${entry.product} ${entry.resourceType}`);
+  return (
+    entry.actionType.toLowerCase() === "create" &&
+    entry.actionResult.toLowerCase() !== "failure" &&
+    ROWS.find(candidate => candidate.matches(key))?.name === "api-tokens"
+  );
+}

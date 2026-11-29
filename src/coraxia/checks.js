@@ -98,9 +98,8 @@ async function askEngage(env, mint, fetchImpl) {
  * @param {ChecksEnv} env
  * @param {string} at
  * @param {boolean} mintsRead
- * @param {boolean} on
  */
-async function checkCreations(env, at, mintsRead, on) {
+async function checkCreations(env, at, mintsRead) {
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE mints SET creation_seen_at = (SELECT audit_time FROM broker_creations b WHERE b.resource_id = mints.token_id)
@@ -126,7 +125,7 @@ async function checkCreations(env, at, mintsRead, on) {
   for (const row of results) {
     await flag(
       env,
-      on,
+      true,
       `mint-creations:${row.entry_id}`,
       `Coraxia's broker created token ${code(String(row.resource_id))} but no mint matches it`,
     );
@@ -230,7 +229,7 @@ async function checkApprovals(env, at, on, fetchImpl) {
 export async function runMintChecks(env, now, { mintsRead = false, fetchImpl = fetch } = {}) {
   const at = new Date(now).toISOString();
   const on = await alerting(env);
-  await checkCreations(env, at, mintsRead, on);
+  await checkCreations(env, at, mintsRead);
   await checkUse(env, at, on);
   await checkApprovals(env, at, on, fetchImpl);
 }

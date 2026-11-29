@@ -145,6 +145,14 @@ describe("mint checks", () => {
     ]);
   });
 
+  test("an unmatched broker creation alerts even with mint alerting off", async () => {
+    await alertingOn(false);
+    cloudflare([creation("c1", "ghost", "broker", -90)]);
+    await watchAudit(config, NOW, {}, true, true);
+    await runMintChecks(config, NOW, { mintsRead: true, fetchImpl: engage().fetchImpl });
+    expect((await alerts()).map(row => row.subject)).toEqual(["mint-creations:c1"]);
+  });
+
   test("a production mint without Engage's approval alerts once alerting is on", async () => {
     await addMint("m1", { approval_id: "ap" });
     await addMint("m2", { sequence: 2, approval_id: null });
@@ -185,7 +193,9 @@ describe("mint checks", () => {
       mintsRead: true,
       fetchImpl: engage({ approved: false }).fetchImpl,
     });
-    expect(await alerts()).toEqual([]);
+    expect(
+      (await alerts()).map(row => String(row.subject)).filter(subject => !subject.startsWith("mint-creations")),
+    ).toEqual([]);
     for (const check of ["mint-creations", "mint-use", "mint-approvals"]) {
       expect(await result(check), check).toMatchObject({ status: "fail" });
     }

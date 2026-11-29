@@ -77,6 +77,81 @@ const rulesetEnforced = expectingKind("/settings/rules", async (ctx, out, expect
   return out.pass("The default branch ruleset is active with no bypass actors");
 });
 
+/**
+ * Whether the ruleset's bypass actors are exactly the expected ones: no more, no fewer, each with the expected mode.
+ * @param {any[]} actors
+ * @param {import("./expected.js").ExpectedBypass[]} wanted
+ */
+function bypassMatches(actors, wanted) {
+  if (actors.length !== wanted.length) return false;
+  const left = [...actors];
+  for (const rule of wanted) {
+    const at = left.findIndex(
+      actor =>
+        actor.actor_type === rule.actor_type &&
+        actor.bypass_mode === rule.bypass_mode &&
+        (rule.actor_id === undefined || actor.actor_id === rule.actor_id),
+    );
+    if (at === -1) return false;
+    left.splice(at, 1);
+  }
+  return true;
+}
+
+const tagRulesetEnforced = expectingKind("/settings/rules", async (ctx, out, expected) => {
+  const wanted = expected.tagRuleset;
+  if (!wanted) return out.unknown("The pinned standard has no release tag ruleset");
+  if (!wanted.expected) return out.pass("Not available for private repositories on GitHub Free");
+  const summaries = await list(
+    ctx.read,
+    `/repos/${ctx.repo}/rulesets?includes_parents=true`,
+    "the rulesets",
+    "Metadata read",
+  );
+  if ("unreadable" in summaries) return out.unknown(summaries.unreadable);
+  const summary = summaries.items.find(item => item.target === "tag" && item.name === wanted.name);
+  if (!summary) return out.fail(`No release tag ruleset \`${wanted.name}\``);
+  const { status, body: ruleset } = await ctx.read.get(`/repos/${ctx.repo}/rulesets/${summary.id}`);
+  if (status !== 200) return out.unknown(unreadable(`the ruleset \`${summary.name}\``, status, "Metadata read"));
+  if (ruleset.enforcement !== "active")
+    return out.fail(`The release tag ruleset is in \`${ruleset.enforcement}\` mode`);
+  const condition = ruleset.conditions?.ref_name ?? {};
+  const missing = wanted.include.filter(pattern => !(condition.include ?? []).includes(pattern));
+  if (missing.length > 0) return out.fail(`The release tag ruleset doesn't cover ${codes(missing)}`);
+  if ((condition.exclude ?? []).length > 0) {
+    return out.fail(`The release tag ruleset excludes ${codes(condition.exclude)}`);
+  }
+  const rules = new Set((ruleset.rules ?? []).map((/** @type {{ type: string }} */ rule) => rule.type));
+  const lacking = wanted.rules.filter(rule => !rules.has(rule));
+  if (lacking.length > 0) return out.fail(`The release tag ruleset lacks the ${codes(lacking)} rule`);
+  const actors = ruleset.bypass_actors ?? [];
+  if (!bypassMatches(actors, wanted.bypass)) {
+    const names = actors.map(
+      (/** @type {any} */ actor) => `${actor.actor_type}:${actor.actor_id}:${actor.bypass_mode}`,
+    );
+    return out.fail(
+      `The release tag ruleset's bypass actors aren't the release App and the admin role: ${codes(names)}`,
+    );
+  }
+  const integration = actors.find((/** @type {any} */ actor) => actor.actor_type === "Integration");
+  if (integration) {
+    const installed = await list(
+      ctx.read,
+      `/orgs/${ctx.repo.split("/")[0]}/installations`,
+      "the installed Apps",
+      "Administration read",
+    );
+    if ("unreadable" in installed) return out.unknown(installed.unreadable);
+    const release = installed.items.filter(app =>
+      expected.apps.some(slug => slug.toLowerCase() === String(app.app_slug).toLowerCase()),
+    );
+    if (!release.some(app => app.app_id === integration.actor_id)) {
+      return out.fail("The release tag ruleset's bypass App isn't this repository's release App");
+    }
+  }
+  return out.pass("The release tag ruleset is active, and only the release App and the admin role bypass it");
+});
+
 const visibility = kind("/settings", async (ctx, out) => {
   if (!ctx.expectedVisibility) return out.unknown("Expected visibility not set");
   if (ctx.live.visibility !== ctx.expectedVisibility) {
@@ -307,6 +382,7 @@ const recordAccepted = kind(`/blob/HEAD/${RECORD_PATH}`, async (ctx, out) => {
 /** @type {Record<string, (ctx: RepoContext) => Promise<Result>>} */
 export const REPOSITORY_KINDS = {
   "ruleset-enforced": rulesetEnforced,
+  "tag-ruleset-enforced": tagRulesetEnforced,
   visibility,
   "collaborators-owners-only": collaborators,
   "deploy-keys-none": deployKeys,

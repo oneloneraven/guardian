@@ -503,7 +503,7 @@ function tokensSection(page) {
           name: "purpose",
           label: "Purpose",
           type: "textarea",
-          hint: "For Coraxia's infrastructure token, start with “Coraxia infra”.",
+          hint: "What the token is for, for example “Deploys Guardian”.",
         },
         { name: "repository", label: "Repository (optional)" },
       ],

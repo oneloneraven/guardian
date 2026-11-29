@@ -2,11 +2,13 @@ import { actorOf } from "./audit.js";
 
 /**
  * @typedef {import("./audit.js").AuditEntry} AuditEntry
- * @typedef {{ tokenId: string, name: string, purpose: string, repository: string | null }} KnownToken
+ * @typedef {{ tokenId: string, name: string, purpose: string, repository: string | null, mint?: { repo: string, environment: string } }} KnownToken
  * @typedef {{ level: "alert" | "info" | "record", text: string }} Classification
- * @typedef {{ entry: AuditEntry, actor: string, token: KnownToken | undefined, coraxia: boolean, key: string }} Context
+ * @typedef {{ entry: AuditEntry, actor: string, token: KnownToken | undefined, key: string }} Context
  * @typedef {{ name: string, matches: (key: string) => boolean, decide: (context: Context) => Classification }} Row
  */
+
+const CORAXIA_REPOSITORY = "oneloneraven/coraxia";
 
 /** @param {string} value */
 const squash = value => value.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
@@ -39,9 +41,10 @@ const record = ({ actor, entry }, what) => ({
 const subject = ({ entry }) => `${entry.product} ${entry.resourceType} ${code(entry.resourceId)}`.replaceAll("  ", " ");
 
 /** @param {Context} context @param {string} label */
-function managed({ entry, coraxia, actor }, label) {
+function managed({ entry, token, actor }, label) {
   const failed = entry.actionResult.toLowerCase() === "failure";
-  if (coraxia && !failed) {
+  const coraxiaInfra = token?.mint?.repo.toLowerCase() === CORAXIA_REPOSITORY && token.mint.environment === "infra";
+  if (coraxiaInfra && !failed) {
     return /** @type {Classification} */ ({
       level: "info",
       text: `Coraxia changed ${entry.product} ${code(entry.resourceId)}: ${entry.description || entry.actionType}`,
@@ -145,10 +148,9 @@ export const ROWS = [
 /**
  * @param {AuditEntry} entry
  * @param {KnownToken[]} knownTokens
- * @param {string} [coraxiaApplyTokenId]
  * @returns {Classification}
  */
-export function classify(entry, knownTokens, coraxiaApplyTokenId) {
+export function classify(entry, knownTokens) {
   const key = squash(`${entry.product} ${entry.resourceType}`);
   const row = ROWS.find(candidate => candidate.matches(key));
   if (!row) {
@@ -161,7 +163,6 @@ export function classify(entry, knownTokens, coraxiaApplyTokenId) {
     entry,
     actor: actorOf(entry),
     token: entry.tokenId ? knownTokens.find(known => known.tokenId === entry.tokenId) : undefined,
-    coraxia: Boolean(coraxiaApplyTokenId) && entry.tokenId === coraxiaApplyTokenId,
     key,
   });
 }

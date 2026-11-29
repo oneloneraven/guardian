@@ -1,6 +1,8 @@
 /**
  * @typedef {{ modules: string[], flags: Record<string, boolean>, skipped: Record<string, string> }} AcceptedRecord
  * @typedef {{ name: string, refs: string[] }} ExpectedEnvironment
+ * @typedef {{ actor_type: string, actor_id?: number, bypass_mode: string }} ExpectedBypass
+ * @typedef {{ name: string, expected: boolean, include: string[], rules: string[], bypass: ExpectedBypass[] }} TagRuleset
  * @typedef {{
  *   environments: ExpectedEnvironment[],
  *   repositorySecrets: string[],
@@ -9,6 +11,7 @@
  *   securityFeatures: string[],
  *   actionsPermissions: object,
  *   ruleset: { name: string, expected: boolean },
+ *   tagRuleset: TagRuleset | null,
  * }} Expected
  */
 
@@ -121,6 +124,25 @@ export function expectedFor({ standard, record, repo, owner, visibility, plan })
   const rulesetOff =
     Boolean(notExpected) && notExpected.visibility === visibility && (notExpected.plans ?? []).includes(plan);
 
+  const tagNotExpected = standard.checks.find(
+    (/** @type {{ kind: string }} */ check) => check.kind === "tag-ruleset-enforced",
+  )?.notExpected;
+  const tag = standard.expected.tagRuleset;
+  /** @type {TagRuleset | null} */
+  const tagRuleset = tag
+    ? {
+        name: tag.name,
+        expected: !(
+          Boolean(tagNotExpected) &&
+          tagNotExpected.visibility === visibility &&
+          (tagNotExpected.plans ?? []).includes(plan)
+        ),
+        include: tag.conditions?.ref_name?.include ?? [],
+        rules: (tag.rules ?? []).map((/** @type {{ type: string }} */ rule) => rule.type),
+        bypass: tag.bypass_actors ?? [],
+      }
+    : null;
+
   return {
     environments,
     repositorySecrets: [...repositorySecrets],
@@ -129,5 +151,6 @@ export function expectedFor({ standard, record, repo, owner, visibility, plan })
     securityFeatures: standard.expected.securityFeatures[visibility] ?? [],
     actionsPermissions: standard.expected.actionsPermissions,
     ruleset: { name: standard.expected.ruleset.name, expected: !rulesetOff },
+    tagRuleset,
   };
 }

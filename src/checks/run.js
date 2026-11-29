@@ -21,7 +21,7 @@ const DEFAULT_ORG = "oneloneraven";
 const ORGANISATION = "organisation";
 const RECORD_PATH = ".bootstrap/record.json";
 const RECORD_CHECK = "record-accepted";
-const NEEDS_VISIBILITY = new Set(["security-features", "ruleset-enforced"]);
+const NEEDS_VISIBILITY = new Set(["security-features", "ruleset-enforced", "tag-ruleset-enforced"]);
 const ACCEPTED_UNREADABLE = "The accepted record can't be read";
 
 /** @param {RunEnv} env */

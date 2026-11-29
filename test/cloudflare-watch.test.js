@@ -82,24 +82,21 @@ test("two failed reads in a row alert once", async () => {
 });
 
 test("info lines post while alerts are on", async () => {
-  await env.DB.prepare(
-    "INSERT INTO known_tokens (token_id, name, purpose) VALUES ('co', 'Coraxia', 'Coraxia infra apply')",
-  ).run();
-  const posted = cloudflare([
-    raw("i", {
-      actor: { type: "account", context: "api", token_id: "co", token_name: "coraxia" },
-      resource: { id: "app-1", type: "application", product: "access", scope: "accounts" },
-      action: {
-        type: "update",
-        result: "success",
-        description: "Update app",
-        time: new Date(NOW - MINUTE).toISOString(),
-      },
-    }),
-  ]);
+  await addMint("m-co", "oneloneraven/coraxia", "infra");
+  const posted = cloudflare([accessUpdate("i", "m-co")]);
   await watchAudit(config, NOW);
   await deliverPending(config);
   expect(posted).toEqual(["Coraxia changed access `app-1`: Update app"]);
+});
+
+test("the same Access change by a known token that used to count as Coraxia's apply alerts", async () => {
+  await env.DB.prepare(
+    "INSERT INTO known_tokens (token_id, name, purpose) VALUES ('co', 'Coraxia', 'Coraxia infra apply')",
+  ).run();
+  const posted = cloudflare([accessUpdate("i", "co")]);
+  await watchAudit(config, NOW);
+  await deliverPending(config);
+  expect(posted).toEqual(["`coraxia` changed Access `app-1`"]);
 });
 
 test("info lines stay pending while alerts are off", async () => {
@@ -149,13 +146,26 @@ const deploy = (id, script, tokenId, ago = 2) =>
     },
   });
 
-/** @param {string} tokenId @param {string} [repo] */
-const addMint = (tokenId, repo = "oneloneraven/guardian") =>
+/** @param {string} id @param {string} tokenId */
+const accessUpdate = (id, tokenId) =>
+  raw(id, {
+    actor: { type: "account", context: "api", token_id: tokenId, token_name: "coraxia" },
+    resource: { id: "app-1", type: "application", product: "access", scope: "accounts" },
+    action: {
+      type: "update",
+      result: "success",
+      description: "Update app",
+      time: new Date(NOW - MINUTE).toISOString(),
+    },
+  });
+
+/** @param {string} tokenId @param {string} [repo] @param {string} [environment] */
+const addMint = (tokenId, repo = "oneloneraven/guardian", environment = "production") =>
   env.DB.prepare(
     `INSERT INTO mints (sequence, token_id, repo, environment, run_id, run_attempt, approval_id, created_at, expires_at, first_seen_at)
-     VALUES (1, ?1, ?2, 'production', 7, 1, 'ap', '2026-11-28T11:00:00.000Z', '2026-11-28T11:30:00.000Z', '2026-11-28T11:00:00.000Z')`,
+     VALUES (1, ?1, ?2, ?3, 7, 1, 'ap', '2026-11-28T11:00:00.000Z', '2026-11-28T11:30:00.000Z', '2026-11-28T11:00:00.000Z')`,
   )
-    .bind(tokenId, repo)
+    .bind(tokenId, repo, environment)
     .run();
 const pending = async () => (await env.DB.prepare("SELECT entry_id FROM pending_joins").all()).results.length;
 

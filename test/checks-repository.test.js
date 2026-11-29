@@ -4,6 +4,7 @@ import { REPOSITORY_KINDS } from "../src/checks/repository.js";
 import { ReadError } from "../src/github/reader.js";
 import recordGuardian from "./fixtures/record-guardian.json?raw";
 import standardText from "./fixtures/standard-v1.18.0.json?raw";
+import tagStandardText from "./fixtures/standard-v1.22.0.json?raw";
 
 const R = "oneloneraven/guardian";
 const BASE = `https://github.com/${R}`;
@@ -429,4 +430,111 @@ test('record-accepted is Fail with "The accepted record can\'t be read" when the
 test("record-accepted fails when there is no record at all", async () => {
   const result = await REPOSITORY_KINDS["record-accepted"](context());
   expect(result).toMatchObject({ status: "fail", reason: "`.bootstrap/record.json` is missing" });
+});
+
+const tagExpected = expectedFor({
+  standard: JSON.parse(tagStandardText),
+  record: parseRecord(recordGuardian),
+  repo: "guardian",
+  owner: "oneloneraven",
+  visibility: "public",
+  plan: "free",
+});
+const RELEASE_APP_ID = 4242;
+const installations = ok([
+  { app_slug: "guardian-release", app_id: RELEASE_APP_ID },
+  { app_slug: "other-release", app_id: 99 },
+]);
+const tagList = ok([
+  { id: 3, name: "default-branch-protection", target: "branch", enforcement: "active" },
+  { id: 9, name: "release-tag-protection", target: "tag", enforcement: "active" },
+]);
+const releaseBypass = [
+  { actor_id: RELEASE_APP_ID, actor_type: "Integration", bypass_mode: "always" },
+  { actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" },
+];
+/** @param {Record<string, any>} [changes] */
+const tagDetail = (changes = {}) =>
+  ok({
+    id: 9,
+    name: "release-tag-protection",
+    target: "tag",
+    enforcement: "active",
+    bypass_actors: releaseBypass,
+    conditions: { ref_name: { include: ["refs/tags/v*"], exclude: [] } },
+    rules: [{ type: "creation" }, { type: "update" }, { type: "deletion" }],
+    ...changes,
+  });
+const tagCheck = (/** @type {any} */ list, /** @type {any} */ detail, /** @type {any} */ apps = installations) =>
+  REPOSITORY_KINDS["tag-ruleset-enforced"](
+    context({
+      expected: tagExpected,
+      read: stubReader({
+        [`/repos/${R}/rulesets?includes_parents=true`]: list,
+        [`/repos/${R}/rulesets/9`]: detail,
+        "/orgs/oneloneraven/installations": apps,
+      }),
+    }),
+  );
+
+test("a repository with the release tag ruleset passes", async () => {
+  expect(await tagCheck(tagList, tagDetail())).toMatchObject({ status: "pass", link: `${BASE}/settings/rules` });
+});
+
+test("a missing or loosened tag ruleset fails", async () => {
+  const failing = async (/** @type {any} */ list, /** @type {any} */ detail, /** @type {RegExp} */ reason) =>
+    expect(await tagCheck(list, detail), String(reason)).toMatchObject({
+      status: "fail",
+      reason: expect.stringMatching(reason),
+    });
+  await failing(ok([]), ok({}), /No release tag ruleset/);
+  await failing(
+    ok([{ id: 9, name: "release-tag-protection", target: "branch", enforcement: "active" }]),
+    tagDetail(),
+    /No release tag ruleset/,
+  );
+  await failing(tagList, tagDetail({ enforcement: "evaluate" }), /`evaluate` mode/);
+  await failing(tagList, tagDetail({ rules: [{ type: "creation" }, { type: "update" }] }), /deletion/);
+  await failing(
+    tagList,
+    tagDetail({ conditions: { ref_name: { include: ["refs/tags/x*"], exclude: [] } } }),
+    /refs\/tags\/v\*/,
+  );
+  await failing(
+    tagList,
+    tagDetail({ conditions: { ref_name: { include: ["refs/tags/v*"], exclude: ["refs/tags/v9*"] } } }),
+    /excludes/,
+  );
+  await failing(
+    tagList,
+    tagDetail({ bypass_actors: [...releaseBypass, { actor_id: 7, actor_type: "Team", bypass_mode: "always" }] }),
+    /bypass/,
+  );
+  await failing(tagList, tagDetail({ bypass_actors: [releaseBypass[1]] }), /bypass/);
+  await failing(
+    tagList,
+    tagDetail({ bypass_actors: [{ ...releaseBypass[0], bypass_mode: "pull_request" }, releaseBypass[1]] }),
+    /bypass/,
+  );
+  await failing(
+    tagList,
+    tagDetail({ bypass_actors: [{ ...releaseBypass[0], actor_id: 99 }, releaseBypass[1]] }),
+    /release App/,
+  );
+  await failing(
+    tagList,
+    tagDetail({ bypass_actors: [releaseBypass[0], { ...releaseBypass[1], actor_id: 4 }] }),
+    /bypass/,
+  );
+});
+
+test("the tag ruleset check is unknown when the installed Apps can't be read, and passes unread when not expected", async () => {
+  expect(await tagCheck(tagList, tagDetail(), { status: 403 })).toMatchObject({ status: "unknown" });
+  const unexpected = { ...tagExpected, tagRuleset: { ...tagExpected.tagRuleset, expected: false } };
+  const result = await REPOSITORY_KINDS["tag-ruleset-enforced"](context({ expected: unexpected }));
+  expect(result).toMatchObject({ status: "pass", reason: "Not available for private repositories on GitHub Free" });
+});
+
+test("a standard with no tag ruleset leaves the check unknown", async () => {
+  expect(await REPOSITORY_KINDS["tag-ruleset-enforced"](context())).toMatchObject({ status: "unknown" });
 });

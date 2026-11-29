@@ -17,7 +17,12 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     environment: production
+    permissions:
+      contents: read
+      id-token: write
     steps:
+      - name: Get a Cloudflare credential
+        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@022099c71ee63ae4a1a35621cd9cabc3c555da82 # main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -25,7 +30,6 @@ jobs:
       - run: pnpm build
       - name: Record a D1 restore point
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           TARGET_ENV: production
         run: |
@@ -54,12 +58,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Apply D1 migrations
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler d1 migrations apply guardian --env production --remote
       - name: Deploy to production
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           VERSION: ${{ github.ref_name }}
         run: pnpm exec wrangler deploy --env production --var "RELEASE_VERSION:$VERSION" --tag "$VERSION"

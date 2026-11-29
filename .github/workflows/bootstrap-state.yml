@@ -10,11 +10,15 @@ jobs:
   bootstrap:
     runs-on: ubuntu-26.04
     environment: infra
+    permissions:
+      contents: read
+      id-token: write
     steps:
+      - name: Get a Cloudflare credential
+        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@022099c71ee63ae4a1a35621cd9cabc3c555da82 # main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: node scripts/bootstrap-state.mjs
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_INFRA_APPLY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

@@ -22,18 +22,22 @@ concurrency:
 
 jobs:
   tofu:
-    if: github.event_name != 'push' || github.event.before != '0000000000000000000000000000000000000000'
+    if: (github.event_name != 'push' || github.event.before != '0000000000000000000000000000000000000000') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-26.04
     environment: ${{ github.event_name != 'pull_request' && 'infra' || '' }}
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: infra
     env:
-      CLOUDFLARE_API_TOKEN: ${{ github.event_name == 'pull_request' && secrets.CLOUDFLARE_INFRA_PLAN_TOKEN || secrets.CLOUDFLARE_INFRA_APPLY_TOKEN }}
       AWS_ACCESS_KEY_ID: ${{ github.event_name == 'pull_request' && secrets.TF_STATE_READ_ACCESS_KEY_ID || secrets.TF_STATE_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ github.event_name == 'pull_request' && secrets.TF_STATE_READ_SECRET_ACCESS_KEY || secrets.TF_STATE_SECRET_ACCESS_KEY }}
       TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Get a Cloudflare credential
+        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@022099c71ee63ae4a1a35621cd9cabc3c555da82 # main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

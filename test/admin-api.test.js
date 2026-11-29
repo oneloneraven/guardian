@@ -122,6 +122,7 @@ test("GET /api/settings returns every section, empty to start with", async () =>
     owners: [],
     apps: [],
     alerts: { enabled: false },
+    mintChecksAlerting: { enabled: false },
     repositories: [],
     exceptions: [],
     tokens: [],
@@ -571,4 +572,16 @@ test("events are newest first and capped at 50", async () => {
     at: new Date(Date.UTC(2026, 10, 1, 0, 54)).toISOString(),
   });
   expect(body.events[49].detail).toBe("event 5");
+});
+
+test("PUT /api/mint-checks-alerting is audited, and refuses a non-boolean with 400", async () => {
+  const out = outbound();
+  const on = await send(call("PUT", "/api/mint-checks-alerting", { enabled: true }), owner, out.fetchImpl);
+  expect(on.status).toBe(200);
+  expect((await env.DB.prepare("SELECT value FROM settings WHERE key = 'mint_checks_alerting'").first())?.value).toBe(
+    '"on"',
+  );
+  expect((await (await send(call("GET", "/api/settings"))).json()).mintChecksAlerting).toEqual({ enabled: true });
+  expect((await send(call("PUT", "/api/mint-checks-alerting", { enabled: "yes" }), owner)).status).toBe(400);
+  expect((await env.DB.prepare("SELECT key FROM settings_audit").first())?.key).toBe("mint_checks_alerting");
 });

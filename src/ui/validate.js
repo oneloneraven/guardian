@@ -78,6 +78,8 @@ export function describeChange({ actor, key, to }) {
       return `${who} changed the owners`;
     case "check-alerts":
       return `${who} turned check alerts ${to === true ? "on" : "off"}`;
+    case "mint_checks_alerting":
+      return `${who} turned mint check alerts ${to === true ? "on" : "off"}`;
     case "apps":
       return `${who} changed the Apps`;
     case "repositories":

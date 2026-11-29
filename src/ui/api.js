@@ -7,7 +7,7 @@
  * @typedef {{ sha: string, modules: string[], flags: Record<string, boolean> }} RecordView
  * @typedef {{ target: string, check: string, title: string, status: "fail" | "unknown" | "skipped" | "pass", reason: string | null, link: string | null, checkedAt: string }} Result
  * @typedef {{ target: string, action: string, actor: string | null, detail: string | null, at: string }} SecurityEvent
- * @typedef {{ standard: StandardState, owners: string[], apps: string[], alerts: { enabled: boolean }, repositories: Repository[], exceptions: Exception[], tokens: KnownToken[], audit: AuditEntry[] }} Settings
+ * @typedef {{ standard: StandardState, owners: string[], apps: string[], alerts: { enabled: boolean }, mintChecksAlerting: { enabled: boolean }, repositories: Repository[], exceptions: Exception[], tokens: KnownToken[], audit: AuditEntry[] }} Settings
  */
 
 export class ApiError extends Error {}

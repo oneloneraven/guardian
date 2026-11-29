@@ -93,12 +93,13 @@ function parsed(value) {
 /** @param {SettingsEnv} env */
 export async function readSettings(env) {
   const all = async (/** @type {string} */ sql) => env.DB.prepare(sql).all();
-  const [pin, loaded, owners, apps, alerts, repositories, exceptions, tokens, audit] = await Promise.all([
+  const [pin, loaded, owners, apps, alerts, mintAlerting, repositories, exceptions, tokens, audit] = await Promise.all([
     readSetting(env, "standard"),
     loadStandard(env),
     readSetting(env, "owners"),
     readSetting(env, "apps"),
     readSetting(env, "check-alerts"),
+    readSetting(env, "mint_checks_alerting"),
     all(
       "SELECT name, expected_visibility AS expectedVisibility, accepted_record_sha AS acceptedRecordSha FROM repositories ORDER BY name",
     ),
@@ -119,6 +120,7 @@ export async function readSettings(env) {
     owners: list(owners),
     apps: list(apps),
     alerts: { enabled: alerts === "on" },
+    mintChecksAlerting: { enabled: mintAlerting === "on" },
     repositories: repositories.results,
     exceptions: exceptions.results,
     tokens: tokens.results,
@@ -190,6 +192,33 @@ export async function putAlerts({ env, email, fetchImpl }, body) {
             "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
           )
           .bind("check-alerts", JSON.stringify(enabled ? "on" : "off")),
+      ],
+    },
+    fetchImpl,
+  );
+  return json(200, { ok: true });
+}
+
+/**
+ * @param {Context} context
+ * @param {Record<string, unknown>} body
+ */
+export async function putMintChecksAlerting({ env, email, fetchImpl }, body) {
+  const enabled = body.enabled;
+  if (typeof enabled !== "boolean") throw new Invalid("enabled must be true or false");
+  await changeSetting(
+    env,
+    {
+      email,
+      key: "mint_checks_alerting",
+      from: (await readSetting(env, "mint_checks_alerting")) === "on",
+      to: enabled,
+      apply: db => [
+        db
+          .prepare(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+          )
+          .bind("mint_checks_alerting", JSON.stringify(enabled ? "on" : "off")),
       ],
     },
     fetchImpl,

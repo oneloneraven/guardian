@@ -220,3 +220,18 @@ test("a known token still classifies as before", async () => {
   expect(await pending()).toBe(0);
   expect(posted).toEqual(["`minted` deployed Worker `coraxia-production`"]);
 });
+
+test("with mints not configured an unknown token alerts at once, as before", async () => {
+  const posted = cloudflare([deploy("w", "guardian-production", "ghost", 5)]);
+  await watchAudit(config, NOW, {}, false, false);
+  await deliverPending(config);
+  expect(await pending()).toBe(0);
+  expect(posted).toEqual(["`minted` deployed Worker `guardian-production`"]);
+});
+
+test("with mints configured but unreadable an unknown token stays pending", async () => {
+  cloudflare([deploy("w", "guardian-production", "ghost", 5)]);
+  await watchAudit(config, NOW, {}, false, true);
+  expect(await pending()).toBe(1);
+  expect(await count("1 = 1")).toBe(0);
+});

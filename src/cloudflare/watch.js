@@ -48,10 +48,11 @@ async function mintToken(env, tokenId) {
  * @param {import("./audit.js").AuditEntry} entry
  * @param {import("./actions.js").KnownToken[]} tokens
  * @param {string} coraxia
+ * @param {boolean} [force] classify an unmatched token anyway, as before mints were configured
  */
-async function decide(env, entry, tokens, coraxia) {
+async function decide(env, entry, tokens, coraxia, force = false) {
   const minted = entry.tokenId ? await mintToken(env, entry.tokenId) : undefined;
-  if (entry.tokenId && !minted && !tokens.some(token => token.tokenId === entry.tokenId)) return false;
+  if (!force && entry.tokenId && !minted && !tokens.some(token => token.tokenId === entry.tokenId)) return false;
   if (minted) {
     await env.DB.prepare("UPDATE mints SET used_at = ?1 WHERE token_id = ?2 AND used_at IS NULL")
       .bind(entry.time, entry.tokenId)
@@ -68,9 +69,10 @@ async function decide(env, entry, tokens, coraxia) {
  * @param {Date | string | number} now
  * @param {Partial<WatchDeps>} [overrides]
  * @param {boolean} [mintsRead] whether this run's Coraxia mint read was complete and passing
+ * @param {boolean} [mintsConfigured] false while Guardian has no Coraxia mint settings, when nothing is deferred
  * @returns {Promise<void>}
  */
-export async function watchAudit(env, now, overrides = {}, mintsRead = false) {
+export async function watchAudit(env, now, overrides = {}, mintsRead = false, mintsConfigured = true) {
   const deps = { ...REAL, ...overrides };
   const at = new Date(now).toISOString();
   const read = await deps.readAudit(env, now);
@@ -84,7 +86,7 @@ export async function watchAudit(env, now, overrides = {}, mintsRead = false) {
   const tokens = await knownTokens(env);
   const coraxia = tokens.find(token => token.purpose.toLowerCase().startsWith(CORAXIA_PURPOSE))?.tokenId ?? "";
   for (const entry of fresh) {
-    if (await decide(env, entry, tokens, coraxia)) continue;
+    if (await decide(env, entry, tokens, coraxia, !mintsConfigured)) continue;
     const audited = Number.isNaN(Date.parse(entry.time)) ? at : entry.time;
     await env.DB.prepare(
       "INSERT OR IGNORE INTO pending_joins (entry_id, token_id, audit_time, seen_at, entry) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -92,7 +94,7 @@ export async function watchAudit(env, now, overrides = {}, mintsRead = false) {
       .bind(entry.id, entry.tokenId, audited, at, JSON.stringify(entry))
       .run();
   }
-  await recheckPending(env, new Date(now).getTime(), tokens, coraxia, mintsRead);
+  await recheckPending(env, new Date(now).getTime(), tokens, coraxia, mintsRead, !mintsConfigured);
 }
 
 /**
@@ -101,14 +103,15 @@ export async function watchAudit(env, now, overrides = {}, mintsRead = false) {
  * @param {import("./actions.js").KnownToken[]} tokens
  * @param {string} coraxia
  * @param {boolean} mintsRead
+ * @param {boolean} force
  */
-async function recheckPending(env, now, tokens, coraxia, mintsRead) {
+async function recheckPending(env, now, tokens, coraxia, mintsRead, force) {
   const { results } = await env.DB.prepare(
     "SELECT entry_id, audit_time, entry FROM pending_joins ORDER BY seen_at",
   ).all();
   for (const row of results) {
     const entry = /** @type {import("./audit.js").AuditEntry} */ (JSON.parse(String(row.entry)));
-    const joined = await decide(env, entry, tokens, coraxia);
+    const joined = await decide(env, entry, tokens, coraxia, force);
     const due = mintsRead && now - Date.parse(String(row.audit_time)) > PENDING_MS;
     if (!joined && due) {
       await raise(env, {

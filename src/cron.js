@@ -70,7 +70,9 @@ export async function runScheduled(env, { cron, scheduledTime }, _ctx, overrides
   await attempt("Retrying settings announcements", () => deps.retryUnnotified(env));
   const mints = await attempt("Reading Coraxia's mints", () => deps.watchMints(env, now));
   const mintsRead = mints?.status === "pass" && mints.complete === true;
-  await attempt("Reading the Cloudflare audit log", () => deps.watchAudit(env, now, {}, mintsRead));
+  await attempt("Reading the Cloudflare audit log", () =>
+    deps.watchAudit(env, now, {}, mintsRead, mints?.reason !== "not-configured"),
+  );
   if (sweeping) {
     const outcome = await attempt("Sweep", () => deps.sweep(env, daily ? "daily" : "sweep"));
     if (outcome) await attempt("Raising alerts", () => deps.raiseFor(env, outcome.transitions));

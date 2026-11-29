@@ -227,3 +227,23 @@ test("the audit log learns whether the mint read was complete and passing", asyn
   }
   expect(seen).toEqual([true, false, false]);
 });
+
+test("the audit log is told when the mints are not configured", async () => {
+  /** @type {unknown[]} */
+  const seen = [];
+  const audit = async (
+    /** @type {unknown} */ _e,
+    /** @type {unknown} */ _n,
+    /** @type {unknown} */ _o,
+    /** @type {unknown} */ _r,
+    /** @type {unknown} */ configured,
+  ) => void seen.push(configured);
+  for (const mints of [
+    { status: "unknown", reason: "not-configured", complete: false },
+    { status: "unknown", reason: "coraxia-503", complete: false },
+  ]) {
+    const { deps } = fakes({ watchMints: async () => /** @type {any} */ (mints), watchAudit: audit });
+    await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, deps);
+  }
+  expect(seen).toEqual([false, true]);
+});

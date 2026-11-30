@@ -1,7 +1,7 @@
 import { raise } from "../alerts/outbox.js";
 import { raiseFor } from "../alerts/raise-for.js";
 import { saveResult } from "../results/store.js";
-import { classify, isTokenCreation } from "./actions.js";
+import { classify, isTokenCreation, isTokenDeletion } from "./actions.js";
 import { readAudit, recordAudit } from "./audit.js";
 
 /**
@@ -68,11 +68,15 @@ async function joinCreation(env, entry) {
  * @param {import("./actions.js").KnownToken[]} tokens
  * @param {boolean} [force] classify an unmatched token anyway, as before mints were configured
  * @param {string} [broker] the Coraxia broker's token id, whose token creations join to mints
+ * @param {boolean} [final] the deletion's mint has had its time to arrive, so classify it as any other action
  */
-async function decide(env, entry, tokens, force = false, broker = "") {
+async function decide(env, entry, tokens, force = false, broker = "", final = false) {
   if (!force && broker && entry.tokenId === broker && isTokenCreation(entry)) {
     await joinCreation(env, entry);
     return true;
+  }
+  if (!force && !final && broker && entry.tokenId === broker && isTokenDeletion(entry)) {
+    return entry.resourceId ? (await mintToken(env, entry.resourceId)) !== undefined : false;
   }
   const minted = entry.tokenId ? await mintToken(env, entry.tokenId) : undefined;
   if (!force && entry.tokenId && !minted && !tokens.some(token => token.tokenId === entry.tokenId)) return false;
@@ -136,7 +140,7 @@ async function recheckPending(env, now, tokens, mintsRead, force, broker) {
     const entry = /** @type {import("./audit.js").AuditEntry} */ (JSON.parse(String(row.entry)));
     const joined = await decide(env, entry, tokens, force, broker);
     const due = mintsRead && now - Date.parse(String(row.audit_time)) > PENDING_MS;
-    if (!joined && due) {
+    if (!joined && due && !(await decide(env, entry, tokens, force, broker, true))) {
       await raise(env, {
         kind: "cloudflare",
         target: "cloudflare",

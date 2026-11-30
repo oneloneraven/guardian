@@ -168,6 +168,14 @@ export function classify(entry, knownTokens) {
 }
 
 /** @param {AuditEntry} entry */
+export function isTokenDeletion(entry) {
+  const key = squash(`${entry.product} ${entry.resourceType}`);
+  return (
+    entry.actionType.toLowerCase() === "delete" && ROWS.find(candidate => candidate.matches(key))?.name === "api-tokens"
+  );
+}
+
+/** @param {AuditEntry} entry */
 export function isTokenCreation(entry) {
   const key = squash(`${entry.product} ${entry.resourceType}`);
   return (

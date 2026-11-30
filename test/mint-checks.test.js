@@ -70,6 +70,14 @@ const creation = (id, resource, tokenId, at) => ({
   resource: { id: resource, type: "token", product: "api_tokens", scope: "accounts" },
 });
 
+/** @param {string} id @param {string} resource @param {string} tokenId @param {number} at */
+const deletion = (id, resource, tokenId, at) => ({
+  id,
+  action: { type: "delete", result: "success", description: "Delete token", time: iso(at) },
+  actor: { type: "account", context: "api", token_id: tokenId, token_name: "broker" },
+  resource: { id: resource, type: "token", product: "api_tokens", scope: "accounts" },
+});
+
 /** @param {string} id @param {string} tokenId @param {number} at */
 const action = (id, tokenId, at) => ({
   id,
@@ -225,5 +233,38 @@ describe("mint checks", () => {
     expect((await alerts())[0].reason).toBe(
       "Coraxia minted `m1` for `oneloneraven/guardian` `production` run 7 but Cloudflare shows no sign of it",
     );
+  });
+});
+
+describe("broker token deletions", () => {
+  test("the broker deleting a token it minted raises nothing", async () => {
+    await addMint("m1");
+    cloudflare([deletion("d1", "m1", "broker", -10)]);
+    await watchAudit(config, NOW, {}, true, true);
+    expect(await alerts()).toEqual([]);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM pending_joins").first())?.n).toBe(0);
+  });
+
+  test("a deletion whose mint arrives later raises nothing", async () => {
+    cloudflare([deletion("d1", "m1", "broker", -10)]);
+    await watchAudit(config, NOW, {}, true, true);
+    await addMint("m1");
+    cloudflare([]);
+    await watchAudit(config, NOW + 5 * MINUTE, {}, true, true);
+    expect(await alerts()).toEqual([]);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM pending_joins").first())?.n).toBe(0);
+  });
+
+  test("the broker deleting a token no mint names alerts as a token deletion", async () => {
+    cloudflare([deletion("d1", "other", "broker", -10)]);
+    await watchAudit(config, NOW, {}, true, true);
+    expect(await alerts()).toEqual([]);
+    cloudflare([]);
+    await watchAudit(config, NOW + 61 * MINUTE, {}, true, true);
+    const raised = await alerts();
+    expect(raised).toHaveLength(1);
+    expect(raised[0]).toMatchObject({ subject: "cf:d1" });
+    expect(String(raised[0].reason)).toContain("API token `other`");
+    expect(String(raised[0].reason)).not.toContain("unknown token");
   });
 });

@@ -30,7 +30,7 @@ jobs:
       PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
       - name: Get a Cloudflare credential
-        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@022099c71ee63ae4a1a35621cd9cabc3c555da82 # main
+        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@a0e5ef3d80c73876360a864b2f65a53af0ab287a # v0.15.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -107,7 +107,7 @@ jobs:
       id-token: write
     steps:
       - name: Get a Cloudflare credential
-        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@022099c71ee63ae4a1a35621cd9cabc3c555da82 # main
+        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@a0e5ef3d80c73876360a864b2f65a53af0ab287a # v0.15.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

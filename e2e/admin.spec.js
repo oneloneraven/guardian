@@ -39,7 +39,9 @@ describe("admin page", () => {
     await expect($("#apps-values")).toHaveValue("engage, guardian");
     await openTab("repositories");
     await expect($('li[data-repository="new-thing"]')).toHaveText(
-      expect.stringContaining("Expected visibility not set"),
+      expect.stringContaining(
+        "Expected visibility not set, so its visibility check is Unknown. Set it with Set visibility below.",
+      ),
     );
     await expect($('li[data-exception="1"]')).toHaveText(expect.stringContaining("Better Stack sends uptime pings"));
     await openTab("tokens");

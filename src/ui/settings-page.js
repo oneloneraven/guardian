@@ -384,7 +384,7 @@ function repositoriesSection(page) {
               { class: repository.expectedVisibility ? "muted" : "attention" },
               repository.expectedVisibility
                 ? `Expected to be ${repository.expectedVisibility}.`
-                : "Expected visibility not set: its visibility check is Unknown.",
+                : "Expected visibility not set, so its visibility check is Unknown. Set it with Set visibility below.",
             ),
             recordControl(page, repository.name),
           ),

@@ -538,3 +538,19 @@ test("the tag ruleset check is unknown when the installed Apps can't be read, an
 test("a standard with no tag ruleset leaves the check unknown", async () => {
   expect(await REPOSITORY_KINDS["tag-ruleset-enforced"](context())).toMatchObject({ status: "unknown" });
 });
+
+test("a ruleset whose bypass actors GitHub hides is unknown, not a pass or a fail", async () => {
+  const { bypass_actors: _hidden, ...hiddenDefault } = rulesetDetail().body;
+  const branch = await REPOSITORY_KINDS["ruleset-enforced"](
+    context({
+      read: stubReader({
+        [`/repos/${R}/rulesets?includes_parents=true`]: rulesetList,
+        [`/repos/${R}/rulesets/7`]: ok(hiddenDefault),
+      }),
+    }),
+  );
+  expect(branch).toMatchObject({ status: "unknown", reason: expect.stringMatching(/Administration read/) });
+  const { bypass_actors: _alsoHidden, ...hiddenTag } = tagDetail().body;
+  const tag = await tagCheck(tagList, ok(hiddenTag));
+  expect(tag).toMatchObject({ status: "unknown", reason: expect.stringMatching(/Administration read/) });
+});

@@ -69,13 +69,18 @@ const rulesetEnforced = expectingKind("/settings/rules", async (ctx, out, expect
   if (covering.length === 0) return out.fail("No active ruleset protects the default branch");
   const active = covering.filter(ruleset => ruleset.enforcement === "active");
   if (active.length === 0) return out.fail(`The default branch ruleset is in \`${covering[0].enforcement}\` mode`);
-  const actors = active.flatMap(ruleset => ruleset.bypass_actors ?? []);
+  if (active.some(ruleset => !Array.isArray(ruleset.bypass_actors))) return out.unknown(HIDDEN_BYPASS);
+  const actors = active.flatMap(ruleset => ruleset.bypass_actors);
   if (actors.length > 0) {
     const names = actors.map((/** @type {any} */ actor) => `${actor.actor_type}:${actor.actor_id}`);
     return out.fail(`The default branch ruleset has bypass actors: ${codes(names)}`);
   }
   return out.pass("The default branch ruleset is active with no bypass actors");
 });
+
+// GitHub leaves a ruleset's bypass actors out unless the token can administer the repository.
+const HIDDEN_BYPASS =
+  "GitHub hides this ruleset's bypass actors from Guardian: give Guardian's GitHub App Administration read on repositories";
 
 /**
  * Whether the ruleset's bypass actors are exactly the expected ones: no more, no fewer, each with the expected mode.
@@ -124,7 +129,8 @@ const tagRulesetEnforced = expectingKind("/settings/rules", async (ctx, out, exp
   const rules = new Set((ruleset.rules ?? []).map((/** @type {{ type: string }} */ rule) => rule.type));
   const lacking = wanted.rules.filter(rule => !rules.has(rule));
   if (lacking.length > 0) return out.fail(`The release tag ruleset lacks the ${codes(lacking)} rule`);
-  const actors = ruleset.bypass_actors ?? [];
+  if (!Array.isArray(ruleset.bypass_actors)) return out.unknown(HIDDEN_BYPASS);
+  const actors = ruleset.bypass_actors;
   if (!bypassMatches(actors, wanted.bypass)) {
     const names = actors.map(
       (/** @type {any} */ actor) => `${actor.actor_type}:${actor.actor_id}:${actor.bypass_mode}`,

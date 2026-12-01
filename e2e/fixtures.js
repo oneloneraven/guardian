@@ -124,7 +124,7 @@ export async function mockPage({ settings = SETTINGS, results = RESULTS, events 
   }
 }
 
-/** @param {"overview" | "repositories" | "tokens" | "settings" | "audit"} id */
+/** @param {"overview" | "repositories" | "exceptions" | "tokens" | "settings" | "audit"} id */
 export async function openTab(id) {
   await $(`#tab-${id}`).click();
   await $(`#panel-${id}`).waitForDisplayed();

@@ -12,14 +12,15 @@ describe("admin page", () => {
     await browser.url("/");
     await $("#results").waitForExist();
     const tabs = await $$('[role="tab"]').map(tab => tab.getText());
-    expect(tabs).toEqual(["Overview", "Repositories and exceptions", "Tokens", "Settings", "Audit"]);
+    expect(tabs).toEqual(["Overview", "Repositories", "Exceptions", "Tokens", "Settings", "Audit"]);
     await expect($("#tab-overview")).toHaveAttribute("aria-selected", "true");
     await expect($("#panel-overview")).toBeDisplayed();
     await expect($("#panel-tokens")).not.toBeDisplayed();
     const titles = panel =>
       browser.execute(id => [...document.querySelectorAll(`#panel-${id} section h2`)].map(h2 => h2.textContent), panel);
     expect(await titles("overview")).toEqual(["Results", "Security events"]);
-    expect(await titles("repositories")).toEqual(["Repositories", "Exceptions"]);
+    expect(await titles("repositories")).toEqual(["Repositories"]);
+    expect(await titles("exceptions")).toEqual(["Exceptions"]);
     expect(await titles("tokens")).toEqual(["Known tokens"]);
     expect(await titles("settings")).toEqual(["Standard", "Alerts", "Owners and Apps"]);
     expect(await titles("audit")).toEqual(["Settings audit"]);
@@ -43,6 +44,7 @@ describe("admin page", () => {
         "Expected visibility not set, so its visibility check is Unknown. Set it with Set visibility below.",
       ),
     );
+    await openTab("exceptions");
     await expect($('li[data-exception="1"]')).toHaveText(expect.stringContaining("Better Stack sends uptime pings"));
     await openTab("tokens");
     await expect($('li[data-token="abc123"]')).toHaveText(expect.stringContaining("Deploys Engage"));
@@ -142,7 +144,7 @@ describe("admin page", () => {
 
   it("offers the organisation and the known repositories as an exception's target, and the checks seen as its check", async () => {
     await mockPage();
-    await browser.url("/#tab=repositories");
+    await browser.url("/#tab=exceptions");
     await $("#exception-target").waitForExist();
     const options = async id => $$(`#${id} option`).map(option => option.getAttribute("value"));
     expect(await options("exception-target")).toEqual(["", "organisation", "engage", "new-thing"]);
@@ -162,7 +164,7 @@ describe("admin page", () => {
     await mockPage();
     const post = await browser.mock(api("/api/exceptions"), { method: "post" });
     await post.respond({ ok: true }, { statusCode: 201 });
-    await browser.url("/#tab=repositories");
+    await browser.url("/#tab=exceptions");
     await $("#exception-target").waitForExist();
     await $("#exception-target").selectByAttribute("value", "organisation");
     await $("#exception-check").selectByAttribute("value", "org-2fa");
@@ -179,7 +181,7 @@ describe("admin page", () => {
     await mockPage();
     const post = await browser.mock(api("/api/exceptions"), { method: "post" });
     await post.respond({ ok: true }, { statusCode: 201 });
-    await browser.url("/#tab=repositories");
+    await browser.url("/#tab=exceptions");
     await $("#exception-target").waitForExist();
     await $("#exception-reason").setValue("Because");
     await $("button=Add exception").click();
@@ -221,7 +223,7 @@ describe("admin page", () => {
     await mockPage();
     const post = await browser.mock(api("/api/exceptions"), { method: "post" });
     await post.respond({ ok: true }, { statusCode: 201 });
-    await browser.url("/#tab=repositories");
+    await browser.url("/#tab=exceptions");
     await $("#exception-target").waitForExist();
     await $("#exception-target").selectByAttribute("value", "engage");
     await $("#exception-check").selectByAttribute("value", "visibility");
@@ -247,7 +249,7 @@ describe("admin page", () => {
 
   it("adds and removes an exception against the real API, auditing both", async () => {
     const match = `e2e-${browserName()}`;
-    await browser.url("/#tab=repositories");
+    await browser.url("/#tab=exceptions");
     await $("#exception-target").waitForExist();
     await browser.execute(async leftover => {
       const { exceptions } = await (await fetch("/api/settings")).json();
@@ -301,7 +303,7 @@ describe("admin page", () => {
 
   it("keeps the check as free text when there are no results to pick from", async () => {
     await mockPage({ results: [] });
-    await browser.url("/#tab=repositories");
+    await browser.url("/#tab=exceptions");
     await $("#exception-check").waitForExist();
     expect(await $("#exception-check").getTagName()).toBe("input");
   });

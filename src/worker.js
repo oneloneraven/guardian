@@ -4,6 +4,18 @@ import { runScheduled } from "./cron.js";
 import { handleGithubWebhook } from "./github/webhook.js";
 import { adminIdentity, serviceIdentity } from "./lib/access.js";
 
+const PAGE_POLICY =
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+/** @param {Response} asset */
+function withPagePolicy(asset) {
+  const response = new Response(asset.body, asset);
+  response.headers.set("Content-Security-Policy", PAGE_POLICY);
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
+
 const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 
 export default {
@@ -26,7 +38,7 @@ export default {
       if (!identity) return notFound();
       if (pathname.startsWith("/api/"))
         return routeAdmin(request, env, identity, undefined, { waitUntil: promise => ctx.waitUntil(promise) });
-      return env.ASSETS.fetch(request);
+      return withPagePolicy(await env.ASSETS.fetch(request));
     }
     if (pathname === "/v1/github/webhook") return handleGithubWebhook(request, env, ctx);
     if (pathname.startsWith("/v1/")) {

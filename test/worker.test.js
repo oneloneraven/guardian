@@ -64,3 +64,23 @@ test("the admin host doesn't serve the webhook", async () => {
   const refused = { ...webhook, APP_ENV: "production", ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "" };
   expect((await worker.fetch(request(), refused, { waitUntil() {} })).status).toBe(404);
 });
+
+test("the admin page and its assets carry a self-only content security policy", async () => {
+  const response = await worker.fetch(new Request("https://admin.example.test/"), admin);
+  expect(await response.text()).toBe("asset");
+  const policy = response.headers.get("Content-Security-Policy") ?? "";
+  for (const directive of [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ]) {
+    expect(policy).toContain(directive);
+  }
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+});

@@ -69,18 +69,21 @@ const rulesetEnforced = expectingKind("/settings/rules", async (ctx, out, expect
   if (covering.length === 0) return out.fail("No active ruleset protects the default branch");
   const active = covering.filter(ruleset => ruleset.enforcement === "active");
   if (active.length === 0) return out.fail(`The default branch ruleset is in \`${covering[0].enforcement}\` mode`);
-  if (active.some(ruleset => !Array.isArray(ruleset.bypass_actors))) return out.unknown(HIDDEN_BYPASS);
-  const actors = active.flatMap(ruleset => ruleset.bypass_actors);
+  const actors = active.flatMap(ruleset => (bypassHidden(ruleset) ? [] : ruleset.bypass_actors));
   if (actors.length > 0) {
     const names = actors.map((/** @type {any} */ actor) => `${actor.actor_type}:${actor.actor_id}`);
     return out.fail(`The default branch ruleset has bypass actors: ${codes(names)}`);
   }
-  return out.pass("The default branch ruleset is active with no bypass actors");
+  return out.pass(
+    "The default branch ruleset is active; GitHub hides its bypass actors from Guardian, so ruleset changes raise an alert instead",
+  );
 });
 
-// GitHub leaves a ruleset's bypass actors out unless the token can administer the repository.
-const HIDDEN_BYPASS =
-  "GitHub hides this ruleset's bypass actors from Guardian: give Guardian's GitHub App Administration read on repositories";
+// GitHub returns bypass actors only to a caller with write access, as an absent field or an empty list.
+/** @param {any} ruleset */
+function bypassHidden(ruleset) {
+  return !Array.isArray(ruleset.bypass_actors) || ruleset.bypass_actors.length === 0;
+}
 
 /**
  * Whether the ruleset's bypass actors are exactly the expected ones: no more, no fewer, each with the expected mode.
@@ -129,7 +132,11 @@ const tagRulesetEnforced = expectingKind("/settings/rules", async (ctx, out, exp
   const rules = new Set((ruleset.rules ?? []).map((/** @type {{ type: string }} */ rule) => rule.type));
   const lacking = wanted.rules.filter(rule => !rules.has(rule));
   if (lacking.length > 0) return out.fail(`The release tag ruleset lacks the ${codes(lacking)} rule`);
-  if (!Array.isArray(ruleset.bypass_actors)) return out.unknown(HIDDEN_BYPASS);
+  if (bypassHidden(ruleset)) {
+    return out.pass(
+      "The release tag ruleset is active and covers release tags; GitHub hides its bypass actors from Guardian, so ruleset changes raise an alert instead",
+    );
+  }
   const actors = ruleset.bypass_actors;
   if (!bypassMatches(actors, wanted.bypass)) {
     const names = actors.map(

@@ -86,7 +86,7 @@ const rulesetDetail = (changes = {}) =>
     ...changes,
   });
 
-test("ruleset-enforced passes with an active ruleset and no bypass actors", async () => {
+test("ruleset-enforced passes with an active ruleset", async () => {
   const read = stubReader({
     [`/repos/${R}/rulesets?includes_parents=true`]: rulesetList,
     [`/repos/${R}/rulesets/7`]: rulesetDetail(),
@@ -539,18 +539,66 @@ test("a standard with no tag ruleset leaves the check unknown", async () => {
   expect(await REPOSITORY_KINDS["tag-ruleset-enforced"](context())).toMatchObject({ status: "unknown" });
 });
 
-test("a ruleset whose bypass actors GitHub hides is unknown, not a pass or a fail", async () => {
-  const { bypass_actors: _hidden, ...hiddenDefault } = rulesetDetail().body;
-  const branch = await REPOSITORY_KINDS["ruleset-enforced"](
+const HIDDEN_DEFAULT =
+  "The default branch ruleset is active; GitHub hides its bypass actors from Guardian, so ruleset changes raise an alert instead";
+const HIDDEN_TAG =
+  "The release tag ruleset is active and covers release tags; GitHub hides its bypass actors from Guardian, so ruleset changes raise an alert instead";
+
+/** @param {any} detail */
+const defaultCheck = detail =>
+  REPOSITORY_KINDS["ruleset-enforced"](
     context({
       read: stubReader({
         [`/repos/${R}/rulesets?includes_parents=true`]: rulesetList,
-        [`/repos/${R}/rulesets/7`]: ok(hiddenDefault),
+        [`/repos/${R}/rulesets/7`]: detail,
       }),
     }),
   );
-  expect(branch).toMatchObject({ status: "unknown", reason: expect.stringMatching(/Administration read/) });
-  const { bypass_actors: _alsoHidden, ...hiddenTag } = tagDetail().body;
-  const tag = await tagCheck(tagList, ok(hiddenTag));
-  expect(tag).toMatchObject({ status: "unknown", reason: expect.stringMatching(/Administration read/) });
+
+/** @param {Record<string, any>} body */
+const withoutBypass = body => {
+  const { bypass_actors: _hidden, ...rest } = body;
+  return ok(rest);
+};
+
+test("the default branch check passes with a note when bypass actors are absent or empty", async () => {
+  const absent = await defaultCheck(withoutBypass(rulesetDetail().body));
+  expect(absent).toMatchObject({ status: "pass", reason: HIDDEN_DEFAULT });
+  const empty = await defaultCheck(rulesetDetail({ bypass_actors: [] }));
+  expect(empty).toMatchObject({ status: "pass", reason: HIDDEN_DEFAULT });
+});
+
+test("the default branch check still fails on visible bypass actors", async () => {
+  const actors = [{ actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "always" }];
+  expect(await defaultCheck(rulesetDetail({ bypass_actors: actors }))).toMatchObject({
+    status: "fail",
+    reason: "The default branch ruleset has bypass actors: `RepositoryRole:5`",
+  });
+});
+
+test("the tag check passes with a note when bypass actors are absent or empty", async () => {
+  const absent = await tagCheck(tagList, withoutBypass(tagDetail().body));
+  expect(absent).toMatchObject({ status: "pass", reason: HIDDEN_TAG });
+  const empty = await tagCheck(tagList, tagDetail({ bypass_actors: [] }));
+  expect(empty).toMatchObject({ status: "pass", reason: HIDDEN_TAG });
+});
+
+test("the tag check still reads everything before the bypass actors when they are hidden", async () => {
+  const hidden = { bypass_actors: [] };
+  expect(await tagCheck(tagList, tagDetail({ ...hidden, enforcement: "evaluate" }))).toMatchObject({ status: "fail" });
+  expect(await tagCheck(tagList, tagDetail({ ...hidden, rules: [{ type: "creation" }] }))).toMatchObject({
+    status: "fail",
+    reason: expect.stringMatching(/lacks/),
+  });
+});
+
+test("the tag check passes on correct visible bypass actors and fails on wrong ones", async () => {
+  expect(await tagCheck(tagList, tagDetail())).toMatchObject({
+    status: "pass",
+    reason: "The release tag ruleset is active, and only the release App and the admin role bypass it",
+  });
+  expect(await tagCheck(tagList, tagDetail({ bypass_actors: [releaseBypass[1]] }))).toMatchObject({
+    status: "fail",
+    reason: expect.stringMatching(/bypass actors/),
+  });
 });

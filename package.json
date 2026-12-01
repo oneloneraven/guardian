@@ -4,7 +4,7 @@
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
-  "packageManager": "pnpm@11.11.0",
+  "packageManager": "pnpm@12.24.0",
   "scripts": {
     "lint": "biome check --error-on-warnings .",
     "format": "biome format --write .",

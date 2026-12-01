@@ -42,5 +42,5 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         # The script comes from the PR's own checkout, so it runs without the token.
         run: |
-          PR_JSON=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body,labels)
+          PR_JSON=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body,labels,author)
           env -u GH_TOKEN PR_JSON="$PR_JSON" node .github/scripts/check-whats-new.mjs

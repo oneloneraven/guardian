@@ -1,9 +1,13 @@
 import { fileURLToPath } from "node:url";
 import { hasWhatsNewHeading, placeholdersIn, whatsNewFromPrBody } from "./whats-new.mjs";
 
-export function checkWhatsNew({ body, labels = [] }) {
+export function checkWhatsNew({ body, labels = [], author }) {
   if (!labels.some(({ name }) => /^release: (major|minor|patch)$/.test(name))) {
     return { ok: true, message: "No release, so no What's new needed." };
+  }
+  // Dependabot writes its own description, and a dependency bump isn't something users notice.
+  if (author?.is_bot === true && author.login === "app/dependabot") {
+    return { ok: true, message: "A Dependabot update, so no What's new needed." };
   }
   if (!hasWhatsNewHeading(body ?? "")) {
     return {

@@ -228,3 +228,44 @@ test("GitHub being unavailable during the re-check doesn't throw out of the work
   expect(log).toHaveBeenCalled();
   expect(await events()).toHaveLength(1);
 });
+
+const rulesetEdited = {
+  action: "edited",
+  sender: { login: "mallory" },
+  repository: { name: "guardian", default_branch: "main" },
+  repository_ruleset: { name: "default-branch-protection" },
+};
+
+test("a repository_ruleset edited event raises an alert even when no check changes", async () => {
+  const ctx = context();
+  const state = { calls: 0 };
+  await handleGithubWebhook(
+    await signed(rulesetEdited, { event: "repository_ruleset", delivery: "r-1" }),
+    webhookEnv,
+    ctx,
+    {
+      readerFor: readerFor(state),
+    },
+  );
+  await ctx.settled();
+  const alerts = (await env.DB.prepare("SELECT kind, target, reason FROM alerts").all()).results;
+  expect(alerts).toEqual([
+    {
+      kind: "ruleset",
+      target: "guardian",
+      reason: "guardian: `mallory` changed ruleset `default-branch-protection`. https://guardian.example.test/",
+    },
+  ]);
+});
+
+test("two identical ruleset edits raise two alerts, and a redelivery raises one", async () => {
+  const ctx = context();
+  const state = { calls: 0 };
+  for (const delivery of ["r-1", "r-2", "r-2"]) {
+    await handleGithubWebhook(await signed(rulesetEdited, { event: "repository_ruleset", delivery }), webhookEnv, ctx, {
+      readerFor: readerFor(state),
+    });
+  }
+  await ctx.settled();
+  expect((await env.DB.prepare("SELECT id FROM alerts").all()).results).toHaveLength(2);
+});

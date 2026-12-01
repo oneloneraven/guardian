@@ -1,5 +1,5 @@
 /**
- * @typedef {{ kind: "fail" | "resolved" | "unknown" | "new-repository" | "cloudflare", target: string, subject: string, text: string }} Alert
+ * @typedef {{ kind: "fail" | "resolved" | "unknown" | "new-repository" | "cloudflare" | "ruleset", target: string, subject: string, text: string }} Alert
  */
 
 export const VISIBILITY_NOT_SET = "Expected visibility not set";
@@ -36,4 +36,20 @@ export function decide({ target, check, previous, status, reason, reasonChanged,
     };
   }
   return null;
+}
+
+/**
+ * @param {{ target: string, detail: string, scope: "repository" | "organisation" }} summary
+ * @param {string} delivery
+ * @param {string | undefined} adminUrl
+ * @returns {Alert}
+ */
+export function rulesetAlert({ target, detail, scope }, delivery, adminUrl) {
+  const where = scope === "repository" ? target : "Organisation";
+  return {
+    kind: "ruleset",
+    target,
+    subject: `ruleset:${delivery}`,
+    text: `${where}: ${detail}.${adminUrl ? ` ${adminUrl}` : ""}`,
+  };
 }

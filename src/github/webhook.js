@@ -1,4 +1,6 @@
 import { deliverPending } from "../alerts/outbox.js";
+import { raise } from "../alerts/outbox.js";
+import { rulesetAlert } from "../alerts/policy.js";
 import { raiseFor } from "../alerts/raise-for.js";
 import { checkOrganisation, checkRepository } from "../checks/run.js";
 import { hmacHex, timingSafeEqual } from "../lib/hmac.js";
@@ -22,10 +24,14 @@ const respond = status => new Response(null, { status, headers: { "Cache-Control
  * @param {import("./events.js").Summary} summary
  * @param {string} event
  * @param {any} payload
+ * @param {string} delivery
  * @param {() => Promise<import("./reader.js").Reader>} [readerFor]
  */
-async function recheck(env, summary, event, payload, readerFor) {
+async function recheck(env, summary, event, payload, delivery, readerFor) {
   try {
+    if (event === "repository_ruleset") {
+      await raise(env, rulesetAlert(summary, delivery, env.ADMIN_HOST ? `https://${env.ADMIN_HOST}/` : undefined));
+    }
     const read = readerFor ? await readerFor() : githubReader(await installationToken(env));
     const transitions =
       summary.scope === "repository"
@@ -87,6 +93,6 @@ export async function handleGithubWebhook(request, env, ctx, { readerFor } = {})
     detail: summary.detail,
     at: new Date().toISOString(),
   });
-  if (stored) ctx.waitUntil(recheck(env, summary, event, payload, readerFor));
+  if (stored) ctx.waitUntil(recheck(env, summary, event, payload, delivery, readerFor));
   return respond(202);
 }

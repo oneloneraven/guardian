@@ -124,6 +124,32 @@ h1 {
   gap: 1.25rem;
 }
 
+.panel {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: var(--control-radius) var(--control-radius) 0 0;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0 0.875rem;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
 section {
   background: var(--surface);
   border: 1px solid var(--line);

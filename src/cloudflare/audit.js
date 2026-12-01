@@ -47,7 +47,8 @@ function toEntry(raw) {
     description: clean(raw.action?.description),
     product: clean(raw.resource?.product),
     resourceType: clean(raw.resource?.type),
-    resourceId: clean(raw.resource?.id),
+    // A creation names what it created only in its response; the live log leaves resource.id out.
+    resourceId: clean(raw.resource?.id ?? raw.resource?.response?.id),
     resourceScope: clean(raw.resource?.scope),
   };
 }

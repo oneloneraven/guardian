@@ -214,3 +214,31 @@ test("the token id is read from where the live log puts it, and a user's API tok
     { delivery: "cf:q", actor: "Deploy", actor_token_id: "tok-acc" },
   ]);
 });
+
+test("a token creation's id is read from the response, where the live log puts it", async () => {
+  const created = raw("c", {
+    actor: { type: "account", context: "api", token: { id: "broker", name: "Coraxia broker" } },
+    action: { type: "create", result: "success", description: "Create Token", time: iso(NOW) },
+    resource: {
+      product: "tokens",
+      scope: "accounts",
+      request: { name: "Coraxia: oneloneraven/engage production run 1" },
+      response: { id: "a39be2389ef063615d5c42dd7b004a57", creator_email_at_creation: "someone@example.com" },
+    },
+  });
+  const deleted = raw("d", {
+    actor: { type: "account", context: "api", token: { id: "broker", name: "Coraxia broker" } },
+    action: { type: "delete", result: "success", description: "Delete Token", time: iso(NOW) },
+    resource: {
+      id: "d03912cad87cc06ea50c48e08f86a761",
+      product: "tokens",
+      scope: "accounts",
+      response: { id: "other" },
+    },
+  });
+  const entries = entriesOf(await readAudit(config, NOW, serve([{ result: [created, deleted] }]).fetchImpl));
+  expect(entries.map((/** @type {any} */ entry) => entry.resourceId)).toEqual([
+    "a39be2389ef063615d5c42dd7b004a57",
+    "d03912cad87cc06ea50c48e08f86a761",
+  ]);
+});

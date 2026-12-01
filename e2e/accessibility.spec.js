@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { $, browser, expect } from "@wdio/globals";
-import { api, mockPage, RECORDS } from "./fixtures.js";
+import { api, mockPage, openTab, RECORDS } from "./fixtures.js";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PAGES = ["/"];
+const TABS = ["overview", "repositories", "tokens", "settings", "audit"];
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 async function violations() {
@@ -50,6 +51,8 @@ for (const colorScheme of ["light", "dark"]) {
         const record = await browser.mock(api("/api/repositories/engage/record"), { method: "get" });
         await record.respond(RECORDS, { statusCode: 200, headers: { "Content-Type": "application/json" } });
         await browser.url("/");
+        await $("#results").waitForExist();
+        await openTab("repositories");
         const row = $('li[data-repository="engage"]');
         await row.waitForExist();
         await row.$("button=Show changes").click();
@@ -57,6 +60,18 @@ for (const colorScheme of ["light", "dark"]) {
         await row.$("button=Accept this record").click();
         await expect(row.$(".record-detail")).toHaveText(expect.stringContaining("Accept this record for engage?"));
         expect(await violations()).toEqual([]);
+        await browser.mockRestoreAll();
+      });
+
+      it("every tab, with its dropdowns, has no WCAG 2.2 AA violations", async function () {
+        if (!browser.isBidi) this.skip();
+        await mockPage();
+        await browser.url("/");
+        await $("#results").waitForExist();
+        for (const tab of TABS) {
+          await openTab(tab);
+          expect({ tab, violations: await violations() }).toEqual({ tab, violations: [] });
+        }
         await browser.mockRestoreAll();
       });
     });

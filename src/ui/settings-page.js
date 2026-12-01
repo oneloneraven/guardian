@@ -1,5 +1,7 @@
 import * as api from "./api.js";
+import { checkOptions, repositoryOptions, targetOptions } from "./choices.js";
 import { h } from "./dom.js";
+import { renderTabs } from "./tabs.js";
 import { checkException, checkPin, checkToken, describeChange, diffRecords, parseNames } from "./validate.js";
 
 /** @typedef {import("./api.js").Settings} Settings */
@@ -412,6 +414,7 @@ function repositoriesSection(page) {
 /** @param {Page} page */
 function exceptionsSection(page) {
   const { exceptions } = page.settings;
+  const checks = checkOptions(page.results);
   const rows = exceptions.length
     ? h(
         "ul",
@@ -443,8 +446,15 @@ function exceptionsSection(page) {
       id: "exception",
       section: "exceptions",
       fields: [
-        { name: "target", label: "Repository, or organisation" },
-        { name: "check", label: "Check", hint: "Its id, such as secrets-known." },
+        {
+          name: "target",
+          label: "Repository, or organisation",
+          type: "select",
+          options: targetOptions(page.settings, page.results),
+        },
+        checks
+          ? { name: "check", label: "Check", type: "select", options: checks }
+          : { name: "check", label: "Check", hint: "Its id, such as secrets-known." },
         { name: "match", label: "Only where it matches (optional)", hint: "Such as a secret's name." },
         { name: "reason", label: "Reason", type: "textarea" },
       ],
@@ -505,7 +515,12 @@ function tokensSection(page) {
           type: "textarea",
           hint: "What the token is for, for example “Deploys Guardian”.",
         },
-        { name: "repository", label: "Repository (optional)" },
+        {
+          name: "repository",
+          label: "Repository (optional)",
+          type: "select",
+          options: repositoryOptions(page.settings, page.results),
+        },
       ],
       submit: "Add token",
       check: values =>
@@ -665,20 +680,30 @@ function eventsSection(page) {
  */
 export function renderSettings(root, page) {
   root.replaceChildren(
-    standardSection(page),
-    alertsSection(page),
-    section(
-      "owners-and-apps",
-      "Owners and Apps",
-      h("p", { class: "muted" }, "Who may own the organisation, and which Apps may be installed on it."),
-      namesForm(page, "owners"),
-      namesForm(page, "apps"),
-    ),
-    repositoriesSection(page),
-    exceptionsSection(page),
-    tokensSection(page),
-    auditSection(page),
-    resultsSection(page),
-    eventsSection(page),
+    ...renderTabs([
+      { id: "overview", label: "Overview", content: [resultsSection(page), eventsSection(page)] },
+      {
+        id: "repositories",
+        label: "Repositories and exceptions",
+        content: [repositoriesSection(page), exceptionsSection(page)],
+      },
+      { id: "tokens", label: "Tokens", content: [tokensSection(page)] },
+      {
+        id: "settings",
+        label: "Settings",
+        content: [
+          standardSection(page),
+          alertsSection(page),
+          section(
+            "owners-and-apps",
+            "Owners and Apps",
+            h("p", { class: "muted" }, "Who may own the organisation, and which Apps may be installed on it."),
+            namesForm(page, "owners"),
+            namesForm(page, "apps"),
+          ),
+        ],
+      },
+      { id: "audit", label: "Audit", content: [auditSection(page)] },
+    ]),
   );
 }

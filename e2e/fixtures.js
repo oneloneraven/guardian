@@ -1,4 +1,4 @@
-import { browser } from "@wdio/globals";
+import { $, browser } from "@wdio/globals";
 
 export const SETTINGS = {
   standard: { version: "v1.18.0" },
@@ -122,4 +122,10 @@ export async function mockPage({ settings = SETTINGS, results = RESULTS, events 
     const mock = await browser.mock(api(path), { method: "get" });
     await mock.respond(body, { statusCode: 200, headers: JSON_HEADERS });
   }
+}
+
+/** @param {"overview" | "repositories" | "tokens" | "settings" | "audit"} id */
+export async function openTab(id) {
+  await $(`#tab-${id}`).click();
+  await $(`#panel-${id}`).waitForDisplayed();
 }

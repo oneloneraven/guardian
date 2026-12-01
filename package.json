@@ -18,11 +18,11 @@
     "e2e:server": "pnpm build && wrangler d1 migrations apply DB --local --env e2e && wrangler dev --env e2e --port 4173"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
-    "@cloudflare/vitest-plugin": "^1.9.2",
+    "@biomejs/biome": "^2.6.9",
+    "@cloudflare/vitest-plugin": "^1.10.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "@wdio/cli": "^10.1.0",
     "@wdio/globals": "^10.1.0",
     "@wdio/local-runner": "^10.1.0",
@@ -30,9 +30,9 @@
     "@wdio/spec-reporter": "^10.1.0",
     "axe-core": "^4.14.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.4",
-    "vitest": "^5.0.5",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "webdriverio": "^10.1.0",
-    "wrangler": "^4.151.1"
+    "wrangler": "^4.169.0"
   }
 }

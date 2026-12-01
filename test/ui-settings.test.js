@@ -68,16 +68,33 @@ test("an audit entry reads as one plain line", () => {
   expect(describeChange({ actor: "the owner", key: "something-new", to: 1 })).toBe("The owner changed something-new");
 });
 
-test("a record diff lists modules added and removed, and the flags that changed", () => {
-  const accepted = { modules: ["core", "web-app"], flags: { beta: false, admin: true } };
-  const live = { modules: ["core", "js-toolchain"], flags: { beta: true, admin: true, d1: false } };
+test("a record diff lists modules added and removed, the flags that changed and the skipped steps that changed", () => {
+  const accepted = { modules: ["core", "web-app"], flags: { beta: false, admin: true }, skipped: { old: "x" } };
+  const live = {
+    modules: ["core", "js-toolchain"],
+    flags: { beta: true, admin: true, d1: false },
+    skipped: { production: "y" },
+  };
   expect(diffRecords(accepted, live)).toEqual({
     modules: "Modules: +js-toolchain \u2212web-app",
     flags: "Flags: beta: false \u2192 true",
+    skipped: "Skipped steps: +production \u2212old",
   });
-  expect(diffRecords(accepted, accepted)).toEqual({ modules: "Modules: no change", flags: "Flags: no change" });
-  expect(diffRecords(null, { modules: ["core"], flags: { beta: true } })).toEqual({
+  expect(diffRecords(accepted, accepted)).toEqual({
+    modules: "Modules: no change",
+    flags: "Flags: no change",
+    skipped: "Skipped steps: no change",
+  });
+  expect(diffRecords(null, { modules: ["core"], flags: { beta: true }, skipped: { production: "y" } })).toEqual({
     modules: "Modules: +core",
     flags: "Flags: beta: false \u2192 true",
+    skipped: "Skipped steps: +production",
   });
+});
+
+test("a record diff shows a skip added and a skip removed", () => {
+  const without = { modules: ["core"], flags: {}, skipped: {} };
+  const withSkip = { modules: ["core"], flags: {}, skipped: { production: "later" } };
+  expect(diffRecords(without, withSkip).skipped).toBe("Skipped steps: +production");
+  expect(diffRecords(withSkip, without).skipped).toBe("Skipped steps: \u2212production");
 });

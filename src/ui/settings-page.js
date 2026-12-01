@@ -329,6 +329,7 @@ function recordControl(page, name) {
       ...(accepted ? [] : [h("p", { class: "muted" }, "Nothing is accepted yet, so Guardian expects no modules.")]),
       h("p", null, diff.modules),
       h("p", null, diff.flags),
+      h("p", null, diff.skipped),
       accept,
     );
   };

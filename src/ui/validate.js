@@ -90,12 +90,12 @@ export function describeChange({ actor, key, to }) {
 }
 
 /**
- * @param {{ modules: string[], flags: Record<string, boolean> } | null} accepted
- * @param {{ modules: string[], flags: Record<string, boolean> }} live
- * @returns {{ modules: string, flags: string }}
+ * @param {{ modules: string[], flags: Record<string, boolean>, skipped: Record<string, string> } | null} accepted
+ * @param {{ modules: string[], flags: Record<string, boolean>, skipped: Record<string, string> }} live
+ * @returns {{ modules: string, flags: string, skipped: string }}
  */
 export function diffRecords(accepted, live) {
-  const before = accepted ?? { modules: [], flags: {} };
+  const before = accepted ?? { modules: [], flags: {}, skipped: {} };
   const added = live.modules.filter(module => !before.modules.includes(module));
   const removed = before.modules.filter(module => !live.modules.includes(module));
   const moduleParts = [...added.map(module => `+${module}`), ...removed.map(module => `\u2212${module}`)];
@@ -103,8 +103,17 @@ export function diffRecords(accepted, live) {
   const flagParts = names
     .filter(name => Boolean(before.flags[name]) !== Boolean(live.flags[name]))
     .map(name => `${name}: ${Boolean(before.flags[name])} \u2192 ${Boolean(live.flags[name])}`);
+  const skipParts = [
+    ...Object.keys(live.skipped)
+      .filter(step => !(step in before.skipped))
+      .map(step => `+${step}`),
+    ...Object.keys(before.skipped)
+      .filter(step => !(step in live.skipped))
+      .map(step => `\u2212${step}`),
+  ];
   return {
     modules: `Modules: ${moduleParts.length ? moduleParts.join(" ") : "no change"}`,
     flags: `Flags: ${flagParts.length ? flagParts.join(", ") : "no change"}`,
+    skipped: `Skipped steps: ${skipParts.length ? skipParts.join(" ") : "no change"}`,
   };
 }

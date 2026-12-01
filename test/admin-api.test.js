@@ -404,14 +404,17 @@ const addEngage = (/** @type {string | null} */ accepted = null) =>
 test("GET /api/repositories/:name/record returns the accepted and live records, parsed", async () => {
   await addEngage(OLD);
   const readerFor = githubReader({
-    live: { text: record({ modules: ["core", "web-app"], flags: { beta: true } }), sha: NEW },
+    live: {
+      text: record({ modules: ["core", "web-app"], flags: { beta: true }, skipped: { production: "later" } }),
+      sha: NEW,
+    },
     blobs: { [OLD]: record({}) },
   });
   const response = await send(call("GET", "/api/repositories/engage/record"), owner, undefined, { readerFor });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
-    accepted: { sha: OLD, modules: ["core"], flags: {} },
-    live: { sha: NEW, modules: ["core", "web-app"], flags: { beta: true } },
+    accepted: { sha: OLD, modules: ["core"], flags: {}, skipped: {} },
+    live: { sha: NEW, modules: ["core", "web-app"], flags: { beta: true }, skipped: { production: "later" } },
   });
 });
 

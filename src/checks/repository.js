@@ -363,8 +363,30 @@ function describeChange(accepted, live) {
     .sort()
     .filter(flag => Boolean(accepted.flags[flag]) !== Boolean(live.flags[flag]))
     .map(flag => `${flag}: ${Boolean(accepted.flags[flag])} → ${Boolean(live.flags[flag])}`);
-  const parts = [moduleChange ? `modules ${moduleChange}` : "", ...flags].filter(Boolean);
-  return parts.length > 0 ? parts.join(", ") : "modules and flags unchanged";
+  const addedSkips = Object.keys(live.skipped).filter(step => !(step in accepted.skipped));
+  const removedSkips = Object.keys(accepted.skipped).filter(step => !(step in live.skipped));
+  const skipChange = [...addedSkips.map(step => `+${step}`), ...removedSkips.map(step => `−${step}`)].join(" ");
+  const parts = [
+    moduleChange ? `modules ${moduleChange}` : "",
+    ...flags,
+    skipChange ? `skipped ${skipChange}` : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : "modules, flags and skipped steps unchanged";
+}
+
+/**
+ * @param {import("./expected.js").AcceptedRecord} accepted
+ * @param {import("./expected.js").AcceptedRecord} live
+ */
+function sameExpectations(accepted, live) {
+  const sameSet = (/** @type {string[]} */ a, /** @type {string[]} */ b) =>
+    a.every(item => b.includes(item)) && b.every(item => a.includes(item));
+  const flagNames = [...Object.keys(accepted.flags), ...Object.keys(live.flags)];
+  return (
+    sameSet(accepted.modules, live.modules) &&
+    flagNames.every(flag => Boolean(accepted.flags[flag]) === Boolean(live.flags[flag])) &&
+    sameSet(Object.keys(accepted.skipped), Object.keys(live.skipped))
+  );
 }
 
 const recordAccepted = kind(`/blob/HEAD/${RECORD_PATH}`, async (ctx, out) => {
@@ -386,7 +408,11 @@ const recordAccepted = kind(`/blob/HEAD/${RECORD_PATH}`, async (ctx, out) => {
     return out.fail("The accepted record can't be read");
   }
   try {
-    return out.fail(`\`${RECORD_PATH}\` changed: ${describeChange(accepted, parseRecord(liveRecord.text))}`);
+    const live = parseRecord(liveRecord.text);
+    if (sameExpectations(accepted, live)) {
+      return out.pass("The record changed, but not in any way that changes what Guardian expects");
+    }
+    return out.fail(`\`${RECORD_PATH}\` changed: ${describeChange(accepted, live)}`);
   } catch {
     return out.fail(`\`${RECORD_PATH}\` changed and can't be read`);
   }

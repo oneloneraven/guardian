@@ -129,3 +129,28 @@ test("the tag ruleset isn't expected on a private repository on the free plan", 
   expect(expected({ standard: standardWithTag, visibility: "private", plan: "free" }).tagRuleset?.expected).toBe(false);
   expect(expected({ standard: standardWithTag, visibility: "private", plan: "team" }).tagRuleset?.expected).toBe(true);
 });
+
+test("whenHolds joins terms with &", () => {
+  expect(whenHolds("a&!b", { a: true, b: false })).toBe(true);
+  expect(whenHolds("a&!b", { a: true, b: true })).toBe(false);
+  expect(whenHolds("a&b", { a: true })).toBe(false);
+});
+
+const conditional = () => {
+  const copy = JSON.parse(tagStandardText);
+  copy.flagDefaults = { releases: true };
+  copy.checks = copy.checks.map((/** @type {any} */ check) =>
+    check.kind === "tag-ruleset-enforced" ? { ...check, when: "releases" } : check,
+  );
+  return copy;
+};
+
+test("a flag the record leaves out takes the standard's default", () => {
+  const record = parseRecord(JSON.stringify({ ...JSON.parse(recordGuardian), flags: {} }));
+  expect(expected({ standard: conditional(), record }).tagRuleset?.expected).toBe(true);
+});
+
+test("a repository that doesn't release isn't expected to have the release tag ruleset", () => {
+  const record = parseRecord(JSON.stringify({ ...JSON.parse(recordGuardian), flags: { releases: false } }));
+  expect(expected({ standard: conditional(), record }).tagRuleset?.expected).toBe(false);
+});

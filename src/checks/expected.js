@@ -63,7 +63,7 @@ export function parseRecord(text) {
 export function whenHolds(when, flags) {
   if (when === undefined) return true;
   if (Array.isArray(when)) return when.some(element => whenHolds(element, flags));
-  return when.startsWith("!") ? !flags[when.slice(1)] : Boolean(flags[when]);
+  return when.split("&").every(term => (term.startsWith("!") ? !flags[term.slice(1)] : Boolean(flags[term])));
 }
 
 /**
@@ -72,7 +72,9 @@ export function whenHolds(when, flags) {
  */
 export function expectedFor({ standard, record, repo, owner, visibility, plan }) {
   const modules = record?.modules ?? [];
-  const flags = record?.flags ?? {};
+  // The record leaves out a flag that has its default value, so the standard's defaults fill the gaps.
+  /** @type {Record<string, boolean>} */
+  const flags = { ...(standard.flagDefaults ?? {}), ...(record?.flags ?? {}) };
   const skipped = record?.skipped ?? {};
   const shortName = repo.split("/").pop() ?? repo;
   /** @param {string} template */
@@ -124,19 +126,22 @@ export function expectedFor({ standard, record, repo, owner, visibility, plan })
   const rulesetOff =
     Boolean(notExpected) && notExpected.visibility === visibility && (notExpected.plans ?? []).includes(plan);
 
-  const tagNotExpected = standard.checks.find(
+  const tagCheck = standard.checks.find(
     (/** @type {{ kind: string }} */ check) => check.kind === "tag-ruleset-enforced",
-  )?.notExpected;
+  );
+  const tagNotExpected = tagCheck?.notExpected;
   const tag = standard.expected.tagRuleset;
   /** @type {TagRuleset | null} */
   const tagRuleset = tag
     ? {
         name: tag.name,
-        expected: !(
-          Boolean(tagNotExpected) &&
-          tagNotExpected.visibility === visibility &&
-          (tagNotExpected.plans ?? []).includes(plan)
-        ),
+        expected:
+          whenHolds(tagCheck?.when, flags) &&
+          !(
+            Boolean(tagNotExpected) &&
+            tagNotExpected.visibility === visibility &&
+            (tagNotExpected.plans ?? []).includes(plan)
+          ),
         include: tag.conditions?.ref_name?.include ?? [],
         rules: (tag.rules ?? []).map((/** @type {{ type: string }} */ rule) => rule.type),
         bypass: tag.bypass_actors ?? [],

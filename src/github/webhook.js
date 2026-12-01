@@ -1,5 +1,4 @@
-import { deliverPending } from "../alerts/outbox.js";
-import { raise } from "../alerts/outbox.js";
+import { deliverPending, raise } from "../alerts/outbox.js";
 import { rulesetAlert } from "../alerts/policy.js";
 import { raiseFor } from "../alerts/raise-for.js";
 import { checkOrganisation, checkRepository } from "../checks/run.js";

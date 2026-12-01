@@ -30,3 +30,17 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  - package-ecosystem: "opentofu"
+    directory: "/infra"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "release: patch"
+    cooldown:
+      default-days: 3
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"

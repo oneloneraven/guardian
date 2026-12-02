@@ -16,9 +16,7 @@ resource "betteruptime_monitor" "app" {
   required_keyword   = "\"ok\":true"
   check_frequency    = 180
   regions            = ["eu", "us"]
-  ssl_expiration     = 14
   email              = true
-  push               = true
 }
 
 output "uptime_monitor_id" {

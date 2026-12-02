@@ -143,6 +143,43 @@ export const RECORDS = {
   },
 };
 
+/** A repository whose record changed, a check that may clear once it's accepted, and one Bootstrap set up. */
+export const WAITING = [
+  {
+    target: "engage",
+    check: "record-accepted",
+    title: "Accepted record",
+    status: "fail",
+    reason: "`.bootstrap/record.json` changed: flags: uptime: false → true",
+    link: "https://github.com/oneloneraven/engage/blob/HEAD/.bootstrap/record.json",
+    checkedAt: "2026-12-02T20:00:00.000Z",
+    fix: { kind: "accept-record" },
+    waitingOnRecord: false,
+  },
+  {
+    target: "engage",
+    check: "secrets-known",
+    title: "Known secrets only",
+    status: "fail",
+    reason: "Unexpected secret `BETTERSTACK_API_TOKEN` in `repository`",
+    link: "https://github.com/oneloneraven/engage/settings/secrets/actions",
+    checkedAt: "2026-12-02T20:00:00.000Z",
+    fix: { kind: "github", link: "https://github.com/oneloneraven/engage/settings/secrets/actions" },
+    waitingOnRecord: true,
+  },
+  {
+    target: "new-thing",
+    check: "ruleset",
+    title: "Default branch ruleset",
+    status: "fail",
+    reason: "The ruleset doesn't match",
+    link: "https://github.com/oneloneraven/new-thing/settings/rules",
+    checkedAt: "2026-12-02T20:00:00.000Z",
+    fix: { kind: "bootstrap", step: "github:core:4", link: "https://github.com/oneloneraven/new-thing/settings/rules" },
+    waitingOnRecord: false,
+  },
+];
+
 export const browserName = () => String(browser.capabilities.browserName);
 // Chrome does not match a "**/" glob against the path, so mocks name the full URL.
 export const api = path => new URL(path, browser.options.baseUrl).href;

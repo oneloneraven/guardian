@@ -562,6 +562,8 @@ test("results are ordered with failures first", async () => {
     reason: "why",
     link: "https://github.com/x",
     checkedAt: "now",
+    fix: { kind: "github", link: "https://github.com/x" },
+    waitingOnRecord: false,
   });
 });
 

@@ -4,7 +4,7 @@ import { parseRecord } from "../checks/expected.js";
 import { checkRepository } from "../checks/run.js";
 import { GithubUnavailable, installationToken } from "../github/app.js";
 import { ReadError, reader as githubReader } from "../github/reader.js";
-import { listResults, loadTitles } from "../results/read.js";
+import { listResults, loadTitles, withFixes } from "../results/read.js";
 import { changeSetting } from "../settings/store.js";
 import { loadStandard, pinStandard } from "../standard/pin.js";
 
@@ -546,8 +546,8 @@ export async function putRecord(context, name, body) {
 
 /** @param {Context} context */
 export async function getResults({ env }) {
-  const { titles } = await loadTitles(env);
-  return json(200, { results: await listResults(env, titles) });
+  const { titles, steps } = await loadTitles(env);
+  return json(200, { results: withFixes(await listResults(env, titles), steps) });
 }
 
 /** @param {Context} context */

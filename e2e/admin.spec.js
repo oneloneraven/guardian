@@ -5,6 +5,7 @@ import {
   mockPage,
   openTab,
   RECORDS,
+  WAITING,
   RESULTS,
   SETTINGS,
   WIDE_CHECKS,
@@ -493,7 +494,7 @@ describe("admin page", () => {
     await expect(side).toHaveText(expect.stringContaining("Deploy key `ci box` added"));
     await expect(side).toHaveText(expect.stringContaining("Fail"));
     await expect(side).toHaveText(expect.stringContaining("27 Nov 2026, 10:15"));
-    await expect(side.$("a=Where to fix it")).toHaveAttribute(
+    await expect(side.$("a=Open in GitHub")).toHaveAttribute(
       "href",
       "https://github.com/oneloneraven/engage/settings/keys",
     );
@@ -509,7 +510,7 @@ describe("admin page", () => {
     await expect(side.$("h2")).toHaveText("organisation: Organisation two-factor");
     await expect(side).toHaveText(expect.stringContaining("GitHub didn't show whether two-factor is required"));
     await expect(side).toHaveText(expect.stringContaining("Unknown"));
-    await expect(side.$("a=Where to fix it")).not.toExist();
+    await expect(side.$("a=Open in GitHub")).not.toExist();
     await expect($('#results button[aria-label="engage, Deploy keys: Fail"]')).toHaveAttribute("aria-pressed", "false");
     await $("#panel-overview .cs-segmented").$("button=All").click();
     await $('#results button[aria-label="engage, Visibility: Pass"]').click();
@@ -621,6 +622,73 @@ describe("admin page", () => {
     await expect($("#repositories .saved")).toHaveText("Record accepted for engage.");
     expect(put.calls).toHaveLength(1);
     expect(put.calls[0].postData).toBe(JSON.stringify({ sha: RECORDS.live.sha }));
+  });
+
+  it("a record waiting to be accepted is counted in the navigation, listed first as Needs you, and can be accepted from its row", async () => {
+    await mockPage({ results: WAITING });
+    const get = await browser.mock(api("/api/repositories/engage/record"), { method: "get" });
+    await get.respond(RECORDS, { statusCode: 200, headers: { "Content-Type": "application/json" } });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($("#nav-repositories .cs-nav-count")).toHaveText(expect.stringContaining("1"));
+    await expect($("#nav-repositories .cs-nav-count")).not.toHaveElementClass("cs-danger");
+    await openTab("repositories");
+    const first = $$("#repositories tbody tr")[0];
+    await expect(first).toHaveAttribute("data-repository", "engage");
+    await expect(first).toHaveText(expect.stringContaining("Needs you"));
+    await expect(first).toHaveText(expect.stringContaining("flags: uptime: false → true"));
+    await expect(first.$(".record-detail")).toHaveText(expect.stringContaining("Flags: beta: false → true"));
+    const put = await browser.mock(api("/api/repositories/engage/record"), { method: "put" });
+    await put.respond({ ok: true }, { statusCode: 200 });
+    await first.$("button=Accept this record").click();
+    await first.$("button=Accept record").click();
+    await expect($("#repositories .saved")).toHaveText("Record accepted for engage.");
+    expect(put.calls).toHaveLength(1);
+  });
+
+  it("with nothing waiting, Repositories has no count and no row says Needs you", async () => {
+    await mockPage();
+    await browser.url("/#tab=repositories");
+    await $("#repositories").waitForExist();
+    await expect($("#nav-repositories .cs-nav-count")).not.toExist();
+    await expect($("#repositories")).not.toHaveText(expect.stringContaining("Needs you"));
+  });
+
+  it("the record result's fix is Review and accept, which opens its row with the changes shown", async () => {
+    await mockPage({ results: WAITING });
+    const get = await browser.mock(api("/api/repositories/engage/record"), { method: "get" });
+    await get.respond(RECORDS, { statusCode: 200, headers: { "Content-Type": "application/json" } });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $('#results button[aria-label="engage, Accepted record: Fail"]').click();
+    const side = $("#panel-overview .cs-side");
+    await expect(side.$("a=Open in GitHub")).not.toExist();
+    await side.$("button=Review and accept").click();
+    await $("#panel-repositories").waitForDisplayed();
+    await expect($('tr[data-repository="engage"] .record-detail')).toHaveText(
+      expect.stringContaining("Flags: beta: false → true"),
+    );
+  });
+
+  it("a check that may clear once the record is accepted says so, and offers the review", async () => {
+    await mockPage({ results: WAITING });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $('#results button[aria-label="engage, Known secrets only: Fail"]').click();
+    const side = $("#panel-overview .cs-side");
+    await expect(side).toHaveText(expect.stringContaining("This may clear once you accept engage's new record."));
+    await expect(side.$("button=Review and accept")).toExist();
+    await expect(side.$("a=Open in GitHub")).toExist();
+  });
+
+  it("a check Bootstrap set up names the step to re-run", async () => {
+    await mockPage({ results: WAITING });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $('#results button[aria-label="new-thing, Default branch ruleset: Fail"]').click();
+    const side = $("#panel-overview .cs-side");
+    await expect(side).toHaveText(expect.stringContaining("re-run its step github:core:4 for new-thing"));
+    await expect(side.$("button=Review and accept")).not.toExist();
   });
 
   it("says why the record can't be shown when GitHub can't be read", async () => {

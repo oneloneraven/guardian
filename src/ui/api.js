@@ -5,7 +5,8 @@
  * @typedef {{ tokenId: string, name: string, purpose: string, repository: string | null }} KnownToken
  * @typedef {{ id: number, actor: string, key: string, from: unknown, to: unknown, changedAt: string, notified: boolean }} AuditEntry
  * @typedef {{ sha: string, modules: string[], flags: Record<string, boolean>, skipped: Record<string, string> }} RecordView
- * @typedef {{ target: string, check: string, title: string, status: "fail" | "unknown" | "skipped" | "pass", reason: string | null, link: string | null, checkedAt: string }} Result
+ * @typedef {{ kind: "accept-record" } | { kind: "bootstrap", step: string, link: string | null } | { kind: "github", link: string }} Fix
+ * @typedef {{ target: string, check: string, title: string, status: "fail" | "unknown" | "skipped" | "pass", reason: string | null, link: string | null, checkedAt: string, fix?: Fix | null, waitingOnRecord?: boolean }} Result
  * @typedef {{ target: string, action: string, actor: string | null, detail: string | null, at: string }} SecurityEvent
  * @typedef {{ standard: StandardState, owners: string[], apps: string[], alerts: { enabled: boolean }, mintChecksAlerting: { enabled: boolean }, links: { engage: string | null, coraxia: string | null }, repositories: Repository[], exceptions: Exception[], tokens: KnownToken[], audit: AuditEntry[] }} Settings
  */

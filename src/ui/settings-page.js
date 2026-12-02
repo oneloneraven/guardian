@@ -306,7 +306,7 @@ const VISIBILITY = [
  * @param {Page} page
  * @param {string} name
  */
-function recordControl(page, name) {
+function recordControl(page, name, { open = false } = {}) {
   const wrapper = h("div", { class: "record" });
   const detail = h("div", { class: "record-detail", "aria-live": "polite" });
   const failure = h("p", { class: "cs-error", role: "alert" });
@@ -393,12 +393,43 @@ function recordControl(page, name) {
     confirm.focus();
   };
   wrapper.replaceChildren(show, detail, failure);
+  if (open) queueMicrotask(() => show.click());
   return wrapper;
+}
+
+/**
+ * Repositories whose record changed in a way that changes what Guardian expects, so the owner must accept it.
+ * @param {Page} page
+ * @returns {Map<string, string>} each one's reason
+ */
+export function waitingRecords(page) {
+  return new Map(
+    (page.results ?? [])
+      .filter(result => result.check === "record-accepted" && result.fix?.kind === "accept-record")
+      .map(result => [result.target, result.reason ?? ""]),
+  );
+}
+
+/**
+ * Opens a repository's row on Repositories with its record's changes shown, ready to accept.
+ * @param {string} name
+ */
+export function reviewRecord(name) {
+  goTo("repositories");
+  const row = document.querySelector(`tr[data-repository="${CSS.escape(name)}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: "center" });
+  const show = /** @type {HTMLButtonElement | null} */ (row.querySelector(".record > button"));
+  if (show && !row.querySelector(".record-detail")?.hasChildNodes()) show.click();
+  show?.focus();
 }
 
 /** @param {Page} page */
 function repositoriesSection(page) {
-  const { repositories } = page.settings;
+  const waiting = waitingRecords(page);
+  const repositories = [...page.settings.repositories].sort(
+    (a, b) => Number(waiting.has(b.name)) - Number(waiting.has(a.name)),
+  );
   const list = repositories.length
     ? table(
         "Repositories",
@@ -406,8 +437,15 @@ function repositoriesSection(page) {
         repositories.map(repository =>
           h(
             "tr",
-            { "data-repository": repository.name },
-            h("th", { scope: "row", class: "name" }, repository.name),
+            { "data-repository": repository.name, class: waiting.has(repository.name) ? "needs-you" : null },
+            h(
+              "th",
+              { scope: "row", class: "name" },
+              repository.name,
+              waiting.has(repository.name)
+                ? h("span", { class: "cs-pill" }, h("span", { class: "cs-dot cs-dot-attention" }), "Needs you")
+                : null,
+            ),
             h(
               "td",
               { class: repository.expectedVisibility ? "wrap muted" : "wrap attention" },
@@ -415,7 +453,12 @@ function repositoriesSection(page) {
                 ? `Expected to be ${repository.expectedVisibility}.`
                 : "Expected visibility not set, so its visibility check is Unknown. Set it with Set visibility below.",
             ),
-            h("td", { class: "wrap" }, recordControl(page, repository.name)),
+            h(
+              "td",
+              { class: "wrap" },
+              waiting.has(repository.name) ? h("p", { class: "attention" }, waiting.get(repository.name)) : null,
+              recordControl(page, repository.name, { open: waiting.has(repository.name) }),
+            ),
           ),
         ),
       )
@@ -649,7 +692,7 @@ export function renderSettings(shell, page) {
     goTo("exceptions");
     document.getElementById("exception-reason")?.focus();
   };
-  const results = resultsView(page, { addException });
+  const results = resultsView(page, { addException, reviewRecord });
   shell.main.replaceChildren(
     ...renderTabs(
       [
@@ -661,7 +704,12 @@ export function renderSettings(shell, page) {
           content: results.content,
         },
         { id: "events", label: "Events", content: eventsView(page) },
-        { id: "repositories", label: "Repositories", content: [repositoriesSection(page)] },
+        {
+          id: "repositories",
+          label: "Repositories",
+          badge: { count: waitingRecords(page).size, meaning: "waiting for you to accept a record", tone: "attention" },
+          content: [repositoriesSection(page)],
+        },
         { id: "exceptions", label: "Exceptions", content: [exceptionsSection(page)] },
         { id: "tokens", label: "Tokens", content: [tokensSection(page)] },
         {

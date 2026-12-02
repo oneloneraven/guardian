@@ -36,10 +36,10 @@ const stateClass = status => STATE_CLASS[/** @type {keyof typeof STATE_CLASS} */
 /**
  * The Results view: every target against every check, with the chosen result's detail beside it.
  * @param {{ results: Result[] | null }} page
- * @param {{ addException: (target: string, check: string) => void }} actions
+ * @param {{ addException: (target: string, check: string) => void, reviewRecord: (target: string) => void }} actions
  * @returns {View}
  */
-export function resultsView({ results }, { addException }) {
+export function resultsView({ results }, { addException, reviewRecord }) {
   if (!results) {
     return {
       header: [],
@@ -81,29 +81,58 @@ export function resultsView({ results }, { addException }) {
         fact("State", `${markOf(status)} ${cellWord(status)}`),
         result && fact("Checked", h("time", { datetime: result.checkedAt }, when(result.checkedAt))),
       ),
-      ...(result?.link || canExcept
+      ...(result?.waitingOnRecord
+        ? [h("p", { class: "attention" }, `This may clear once you accept ${target}'s new record.`)]
+        : []),
+      ...(result?.fix?.kind === "bootstrap"
         ? [
             h(
-              "div",
-              { class: "actions" },
-              result?.link
-                ? h(
-                    "a",
-                    { class: "cs-button cs-small", href: result.link, target: "_blank", rel: "noopener noreferrer" },
-                    "Where to fix it",
-                  )
-                : null,
-              canExcept
-                ? h(
-                    "button",
-                    { class: "cs-button cs-small", type: "button", onclick: () => addException(target, check.id) },
-                    "Add exception",
-                  )
-                : null,
+              "p",
+              null,
+              "Bootstrap set this up: re-run its step ",
+              h("code", null, result.fix.step),
+              ` for ${target} to put it back.`,
             ),
           ]
         : []),
+      ...fixActions(target, check.id, result, canExcept),
     );
+  }
+
+  /**
+   * The buttons for fixing a result through Guardian's own process, with GitHub only as a way out.
+   * @param {string} target
+   * @param {string} checkId
+   * @param {Result | undefined} result
+   * @param {boolean} canExcept
+   */
+  function fixActions(target, checkId, result, canExcept) {
+    /** @type {import("./api.js").Fix | null | undefined} */
+    const fix = result?.fix === undefined && result?.link ? { kind: "github", link: result.link } : result?.fix;
+    const review =
+      fix?.kind === "accept-record" || result?.waitingOnRecord
+        ? h(
+            "button",
+            { class: "cs-button cs-small cs-primary", type: "button", onclick: () => reviewRecord(target) },
+            "Review and accept",
+          )
+        : null;
+    const link = fix && "link" in fix ? fix.link : null;
+    const github = link
+      ? h(
+          "a",
+          { class: "cs-button cs-small", href: link, target: "_blank", rel: "noopener noreferrer" },
+          "Open in GitHub",
+        )
+      : null;
+    const except = canExcept
+      ? h(
+          "button",
+          { class: "cs-button cs-small", type: "button", onclick: () => addException(target, checkId) },
+          "Add exception",
+        )
+      : null;
+    return review || github || except ? [h("div", { class: "actions" }, review, github, except)] : [];
   }
 
   /**

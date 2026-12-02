@@ -2,7 +2,7 @@ import { h } from "./dom.js";
 
 const PREFIX = "#tab=";
 
-/** @typedef {{ id: string, label: string, badge?: { count: number, meaning: string }, header?: Node[], content: Node[] }} View */
+/** @typedef {{ id: string, label: string, badge?: { count: number, meaning: string, tone?: "danger" | "attention" }, header?: Node[], content: Node[] }} View */
 
 /**
  * @param {string} hash
@@ -67,7 +67,7 @@ export function renderTabs(views, { nav, closeMenu }) {
       view.badge && view.badge.count > 0
         ? h(
             "span",
-            { class: "cs-nav-count cs-danger" },
+            { class: view.badge.tone === "attention" ? "cs-nav-count" : "cs-nav-count cs-danger" },
             String(view.badge.count),
             h("span", { class: "visually-hidden" }, ` ${view.badge.meaning}`),
           )

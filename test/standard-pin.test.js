@@ -77,6 +77,20 @@ test("accepts the checksum in upper case", async () => {
   expect(result).toEqual({ ok: true });
 });
 
+test("accepts the checksum with GitHub's sha256: prefix, and stores only the hex", async () => {
+  const { fetchImpl } = github({ [assetUrl("v1.18.0")]: real });
+  for (const prefix of ["sha256:", "SHA256:"]) {
+    const result = await pinStandard(
+      base,
+      { version: "v1.18.0", sha256: `${prefix}${REAL_SHA}`, email: OWNER },
+      fetchImpl,
+    );
+    expect(result).toEqual({ ok: true });
+  }
+  const row = await env.DB.prepare("SELECT sha256 FROM standard WHERE version = 'v1.18.0'").first();
+  expect(row?.sha256).toBe(REAL_SHA);
+});
+
 test("refuses a checksum mismatch, naming it, and stores nothing", async () => {
   const { fetchImpl } = github({ [assetUrl("v1.18.0")]: real });
   const wrong = "0".repeat(64);

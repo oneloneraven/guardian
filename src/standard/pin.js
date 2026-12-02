@@ -83,7 +83,14 @@ export async function pinStandard(env, { version, sha256, email }, fetchImpl = f
   if (typeof version !== "string" || !VERSION.test(version)) {
     return { ok: false, reason: "version must look like v1.2.3" };
   }
-  const expected = typeof sha256 === "string" ? sha256.toLowerCase() : "";
+  // GitHub shows release asset digests as "sha256:<hex>", and copying one brings the prefix along.
+  const expected =
+    typeof sha256 === "string"
+      ? sha256
+          .trim()
+          .toLowerCase()
+          .replace(/^sha256:/, "")
+      : "";
   if (!SHA256.test(expected)) return { ok: false, reason: "sha256 must be 64 hexadecimal characters" };
 
   const downloaded = await download(version, fetchImpl, timeoutMs);

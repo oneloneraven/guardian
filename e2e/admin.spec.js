@@ -1,24 +1,110 @@
 import { $, $$, browser, expect } from "@wdio/globals";
-import { api, browserName, mockPage, openTab, RECORDS, SETTINGS } from "./fixtures.js";
+import { api, browserName, mockPage, openTab, RECORDS, RESULTS, SETTINGS } from "./fixtures.js";
 
 afterEach(async () => {
   await browser.mockRestoreAll();
   await browser.url("about:blank");
 });
 
-describe("admin page", () => {
-  it("groups the sections into tabs and opens on the overview", async () => {
+const VIEWS = [
+  ["overview", "Results"],
+  ["events", "Events"],
+  ["repositories", "Repositories"],
+  ["exceptions", "Exceptions"],
+  ["tokens", "Tokens"],
+  ["settings", "Settings"],
+  ["audit", "Audit"],
+];
+
+describe("the shell", () => {
+  it("loads the Core Suite styles and favicon", async () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
-    const tabs = await $$('[role="tab"]').map(tab => tab.getText());
-    expect(tabs).toEqual(["Overview", "Repositories", "Exceptions", "Tokens", "Settings", "Audit"]);
-    await expect($("#tab-overview")).toHaveAttribute("aria-selected", "true");
+    await expect(await browser.execute(() => getComputedStyle(document.body).fontFamily)).toContain(
+      "Atkinson Hyperlegible Next",
+    );
+    const icon = await browser.execute(() => document.querySelector('link[rel="icon"]')?.href ?? "");
+    await expect(icon.endsWith("/marks/g-32.png")).toBe(true);
+    const status = await browser.execute(async url => (await fetch(url)).status, icon);
+    await expect(status).toBe(200);
+  });
+
+  it("keeps the mark sprite rendered so its fire gradient paints", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $(".cs-brand .cs-mark").waitForExist();
+    const display = await browser.execute(() => {
+      const sprite = document.querySelector("#mark-g")?.closest("svg");
+      return sprite ? getComputedStyle(sprite).display : "missing";
+    });
+    await expect(display).not.toBe("none");
+    await expect(display).not.toBe("missing");
+  });
+
+  it("has the G mark, links to Engage and Coraxia, and when Guardian last swept and which standard it checked", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($(".cs-brand")).toHaveText("Guardian");
+    await expect($$(".cs-suite-link .cs-mark-small")).toBeElementsArrayOfSize(2);
+    const links = await $$(".cs-suite-link").map(async link => [await link.getText(), await link.getAttribute("href")]);
+    expect(links).toEqual([
+      ["Engage", SETTINGS.links.engage],
+      ["Coraxia", SETTINGS.links.coraxia],
+    ]);
+    await expect($(".cs-topbar-end")).toHaveText(
+      expect.stringMatching(/^Swept 27 Nov 2026, 10:15 · Standard v1\.18\.0$/),
+    );
+  });
+
+  it("leaves out the tool links the server doesn't give", async () => {
+    await mockPage({ settings: { ...SETTINGS, links: { engage: null, coraxia: null } } });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($$(".cs-suite-link")).toBeElementsArrayOfSize(0);
+  });
+
+  it("says so when nothing has swept and no standard is pinned", async () => {
+    await mockPage({ settings: { ...SETTINGS, standard: null }, results: [] });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($(".cs-topbar-end")).toHaveText("Not swept yet · No standard in use");
+  });
+
+  it("puts the failure count on Results", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($("#nav-overview .cs-nav-count")).toHaveElementClass("cs-danger");
+    await expect($("#nav-overview .cs-nav-count")).toHaveText(expect.stringContaining("1"));
+    await expect($("#nav-overview .cs-nav-count")).toHaveText(expect.stringContaining("failing"));
+    await expect($("#nav-events .cs-nav-count")).not.toExist();
+  });
+
+  it("leaves the failure count off when nothing is failing", async () => {
+    await mockPage({ results: RESULTS.filter(result => result.status !== "fail") });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($("#nav-overview .cs-nav-count")).not.toExist();
+  });
+});
+
+describe("admin page", () => {
+  it("has a left nav of the views and opens on Results", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    const items = await $$(".cs-nav-item .cs-nav-text").map(item => item.getText());
+    expect(items).toEqual(VIEWS.map(([, label]) => label));
+    await expect($("#nav-overview")).toHaveAttribute("aria-current", "page");
+    await expect($("#nav-tokens")).not.toHaveAttribute("aria-current");
     await expect($("#panel-overview")).toBeDisplayed();
     await expect($("#panel-tokens")).not.toBeDisplayed();
     const titles = panel =>
       browser.execute(id => [...document.querySelectorAll(`#panel-${id} section h2`)].map(h2 => h2.textContent), panel);
-    expect(await titles("overview")).toEqual(["Results", "Security events"]);
+    expect(await titles("overview")).toEqual(["Results"]);
+    expect(await titles("events")).toEqual(["Security events"]);
     expect(await titles("repositories")).toEqual(["Repositories"]);
     expect(await titles("exceptions")).toEqual(["Exceptions"]);
     expect(await titles("tokens")).toEqual(["Known tokens"]);
@@ -26,13 +112,14 @@ describe("admin page", () => {
     expect(await titles("audit")).toEqual(["Settings audit"]);
   });
 
-  it("renders every section from the settings, each reachable through its tab", async () => {
+  it("renders every section from the settings, each reachable through its nav item", async () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
     await expect($('li[data-result="engage/deploy-keys"]')).toHaveText(
       expect.stringContaining("Deploy key `ci box` added"),
     );
+    await openTab("events");
     await expect($("#events .rows")).toHaveText(expect.stringContaining("`mallory` added deploy key `ci box`"));
     await openTab("settings");
     await expect($("#standard .state")).toHaveText("Pinned to v1.18.0.");
@@ -53,52 +140,58 @@ describe("admin page", () => {
     await expect($('li[data-audit="2"]')).toHaveText(expect.stringContaining("Not announced on Discord yet"));
   });
 
-  it("the selected tab is in the URL, so reload and back keep it", async () => {
+  it("every #tab= link opens its view on first load, with its nav item marked current", async () => {
+    await mockPage();
+    for (const [id, label] of VIEWS) {
+      await browser.url("about:blank");
+      await browser.url(`/#tab=${id}`);
+      await $("#results").waitForExist();
+      await expect($(`#nav-${id}`)).toHaveAttribute("aria-current", "page");
+      await expect($(`#panel-${id}`)).toBeDisplayed();
+      await expect($(`#panel-${id} h1`)).toHaveText(label);
+      for (const [other] of VIEWS.filter(([key]) => key !== id)) {
+        await expect($(`#nav-${other}`)).not.toHaveAttribute("aria-current");
+        await expect($(`#panel-${other}`)).not.toBeDisplayed();
+      }
+    }
+  });
+
+  it("the selected view is in the URL, so reload and back keep it", async () => {
     await mockPage();
     await browser.url("/#tab=tokens");
     await $("#results").waitForExist();
-    await expect($("#tab-tokens")).toHaveAttribute("aria-selected", "true");
+    await expect($("#nav-tokens")).toHaveAttribute("aria-current", "page");
     await expect($("#panel-tokens")).toBeDisplayed();
     await openTab("audit");
     expect(await browser.getUrl()).toContain("#tab=audit");
     await browser.refresh();
     await $("#results").waitForExist();
-    await expect($("#tab-audit")).toHaveAttribute("aria-selected", "true");
+    await expect($("#nav-audit")).toHaveAttribute("aria-current", "page");
     await browser.back();
-    await expect($("#tab-tokens")).toHaveAttribute("aria-selected", "true");
+    await expect($("#nav-tokens")).toHaveAttribute("aria-current", "page");
     await expect($("#panel-tokens")).toBeDisplayed();
   });
 
-  it("an unknown tab in the URL opens the overview", async () => {
+  it("an unknown view in the URL opens Results", async () => {
     await mockPage();
     await browser.url("/#tab=nope");
     await $("#results").waitForExist();
-    await expect($("#tab-overview")).toHaveAttribute("aria-selected", "true");
+    await expect($("#nav-overview")).toHaveAttribute("aria-current", "page");
   });
 
-  it("arrow, Home and End keys move between tabs, with only the selected tab in the tab order", async () => {
+  it("the nav items are links, so Tab reaches each and Enter opens one", async () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
-    await $("#tab-overview").click();
-    await expect($("#tab-overview")).toHaveAttribute("tabindex", "0");
-    await expect($("#tab-audit")).toHaveAttribute("tabindex", "-1");
-    await browser.keys("ArrowRight");
-    await expect($("#tab-repositories")).toBeFocused();
-    await expect($("#tab-repositories")).toHaveAttribute("aria-selected", "true");
-    await expect($("#panel-repositories")).toBeDisplayed();
-    await browser.keys("End");
-    await expect($("#tab-audit")).toBeFocused();
-    await browser.keys("ArrowRight");
-    await expect($("#tab-overview")).toBeFocused();
-    await browser.keys("ArrowLeft");
-    await expect($("#tab-audit")).toBeFocused();
-    await browser.keys("Home");
-    await expect($("#tab-overview")).toBeFocused();
-    await expect($("#tab-overview")).toHaveAttribute("aria-controls", "panel-overview");
+    await $("#nav-overview").click();
+    await browser.keys("Tab");
+    await expect($("#nav-events")).toBeFocused();
+    await browser.keys("Enter");
+    await expect($("#nav-events")).toHaveAttribute("aria-current", "page");
+    await expect($("#panel-events")).toBeDisplayed();
   });
 
-  it("the tab bar fits a phone without scrolling the page sideways", async function () {
+  it("collapses the nav to a menu button on a phone, without scrolling the page sideways", async function () {
     if (!browser.isBidi) this.skip();
     await mockPage();
     await browser.setViewport({ width: 375, height: 812 });
@@ -106,7 +199,29 @@ describe("admin page", () => {
     await $("#results").waitForExist();
     const overflow = await browser.execute(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    await expect($("#tab-audit")).toBeDisplayedInViewport();
+    await expect($(".cs-menu")).toBeDisplayed();
+    await expect($(".cs-menu")).toHaveAttribute("aria-expanded", "false");
+    await expect($("#nav-audit")).not.toBeDisplayed();
+    await $(".cs-menu").click();
+    await expect($(".cs-menu")).toHaveAttribute("aria-expanded", "true");
+    await expect($("#nav-audit")).toBeDisplayedInViewport();
+    await $("#nav-audit").click();
+    await expect($("#panel-audit")).toBeDisplayed();
+    await expect($(".cs-menu")).toHaveAttribute("aria-expanded", "false");
+    await expect($("#nav-audit")).not.toBeDisplayed();
+    await expect($(".cs-menu")).toBeFocused();
+  });
+
+  it("doesn't scroll the page sideways at desktop width either", async function () {
+    if (!browser.isBidi) this.skip();
+    await mockPage();
+    await browser.setViewport({ width: 1280, height: 900 });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($(".cs-menu")).not.toBeDisplayed();
+    await expect($("#nav-audit")).toBeDisplayed();
+    const overflow = await browser.execute(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 
   it("the alerts switch shows its state and saves", async () => {
@@ -124,7 +239,7 @@ describe("admin page", () => {
     await expect($("#alerts .state")).toHaveText(
       "Check alerts are on: failures, resolutions and things Guardian can't verify post to Discord.",
     );
-    await expect($("#tab-settings")).toHaveAttribute("aria-selected", "true");
+    await expect($("#nav-settings")).toHaveAttribute("aria-current", "page");
     expect(put.calls).toHaveLength(1);
     expect(put.calls[0].postData).toBe(JSON.stringify({ enabled: true }));
 
@@ -298,6 +413,7 @@ describe("admin page", () => {
     await browser.url("/");
     await $("#results").waitForExist();
     await expect($("#results .empty")).toHaveText("No results yet. The first sweep runs within 15 minutes.");
+    await openTab("events");
     await expect($("#events .empty")).toHaveText("No security events yet.");
   });
 

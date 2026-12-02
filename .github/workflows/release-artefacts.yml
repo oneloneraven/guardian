@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+      packages: read
     env:
       TAG: ${{ github.event.release.tag_name }}
     steps:

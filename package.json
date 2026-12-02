@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "dev": "pnpm build && wrangler d1 migrations apply DB --local && wrangler dev --port 5173",
-    "build": "vite build",
+    "build": "node scripts/copy-marks.mjs && vite build",
     "preview": "pnpm build && wrangler d1 migrations apply DB --local --env e2e && wrangler dev --env e2e",
     "test:e2e": "wdio run wdio.conf.js",
     "e2e:server": "pnpm build && wrangler d1 migrations apply DB --local --env e2e && wrangler dev --env e2e --port 4173"
@@ -20,8 +20,6 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@cloudflare/vitest-plugin": "^1.10.0",
-    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@wdio/cli": "^10.1.0",
     "@wdio/globals": "^10.1.0",
@@ -34,5 +32,8 @@
     "vitest": "^5.1.2",
     "webdriverio": "^10.1.0",
     "wrangler": "^4.169.0"
+  },
+  "dependencies": {
+    "@oneloneraven/core-suite-ui": "0.5.0"
   }
 }

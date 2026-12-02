@@ -5,6 +5,7 @@ export const SETTINGS = {
   owners: ["raven"],
   apps: ["engage", "guardian"],
   alerts: { enabled: false },
+  links: { engage: "http://127.0.0.1:4178", coraxia: "http://127.0.0.1:4175" },
   repositories: [
     { name: "engage", expectedVisibility: "public", acceptedRecordSha: null },
     { name: "new-thing", expectedVisibility: null, acceptedRecordSha: null },
@@ -129,8 +130,10 @@ export async function mockPage({ settings = SETTINGS, results = RESULTS, events 
   }
 }
 
-/** @param {"overview" | "repositories" | "exceptions" | "tokens" | "settings" | "audit"} id */
+/** @param {"overview" | "events" | "repositories" | "exceptions" | "tokens" | "settings" | "audit"} id */
 export async function openTab(id) {
-  await $(`#tab-${id}`).click();
+  const menu = $(".cs-menu");
+  if ((await menu.isDisplayed()) && (await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
+  await $(`#nav-${id}`).click();
   await $(`#panel-${id}`).waitForDisplayed();
 }

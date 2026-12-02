@@ -9,5 +9,9 @@ runs:
         node-version-file: .nvmrc
         cache: pnpm
         package-manager-cache: false
+        registry-url: https://npm.pkg.github.com
+        scope: '@oneloneraven'
     - run: pnpm install --frozen-lockfile
       shell: bash
+      env:
+        NODE_AUTH_TOKEN: ${{ github.token }}

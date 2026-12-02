@@ -1,20 +1,14 @@
 import * as api from "./api.js";
 import { checkOptions, repositoryOptions, targetOptions } from "./choices.js";
 import { h } from "./dom.js";
+import { failingCount, sweepLine } from "./shell.js";
 import { renderTabs } from "./tabs.js";
 import { checkException, checkPin, checkToken, describeChange, diffRecords, parseNames } from "./validate.js";
+import { when } from "./when.js";
 
 /** @typedef {import("./api.js").Settings} Settings */
 /** @typedef {{ settings: Settings, results: import("./api.js").Result[] | null, events: import("./api.js").SecurityEvent[] | null, reload: (section: string, message: string) => Promise<void> }} Page */
 /** @typedef {{ name: string, label: string, hint?: string, type?: "input" | "textarea" | "select", options?: string[][], value?: string, autocomplete?: string }} FieldSpec */
-
-/** @param {string} iso */
-const when = iso =>
-  new Date(iso.endsWith("Z") ? iso : `${iso}Z`).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Europe/London",
-  });
 
 /**
  * @param {string} formId
@@ -675,33 +669,46 @@ function eventsSection(page) {
   );
 }
 
+const ABOUT =
+  "A read-only watch over One Lone Raven's repositories and Cloudflare account. Settings change only here, and every change is announced.";
+
 /**
- * @param {HTMLElement} root
+ * @param {ReturnType<typeof import("./shell.js").renderShell>} shell
  * @param {Page} page
  */
-export function renderSettings(root, page) {
-  root.replaceChildren(
-    ...renderTabs([
-      { id: "overview", label: "Overview", content: [resultsSection(page), eventsSection(page)] },
-      { id: "repositories", label: "Repositories", content: [repositoriesSection(page)] },
-      { id: "exceptions", label: "Exceptions", content: [exceptionsSection(page)] },
-      { id: "tokens", label: "Tokens", content: [tokensSection(page)] },
-      {
-        id: "settings",
-        label: "Settings",
-        content: [
-          standardSection(page),
-          alertsSection(page),
-          section(
-            "owners-and-apps",
-            "Owners and Apps",
-            h("p", { class: "muted" }, "Who may own the organisation, and which Apps may be installed on it."),
-            namesForm(page, "owners"),
-            namesForm(page, "apps"),
-          ),
-        ],
-      },
-      { id: "audit", label: "Audit", content: [auditSection(page)] },
-    ]),
+export function renderSettings(shell, page) {
+  shell.update({ links: page.settings.links, sweep: sweepLine(page.results, page.settings.standard) });
+  shell.main.replaceChildren(
+    ...renderTabs(
+      [
+        {
+          id: "overview",
+          label: "Results",
+          badge: { count: failingCount(page.results), meaning: "failing" },
+          content: [h("p", { class: "muted" }, ABOUT), resultsSection(page)],
+        },
+        { id: "events", label: "Events", content: [eventsSection(page)] },
+        { id: "repositories", label: "Repositories", content: [repositoriesSection(page)] },
+        { id: "exceptions", label: "Exceptions", content: [exceptionsSection(page)] },
+        { id: "tokens", label: "Tokens", content: [tokensSection(page)] },
+        {
+          id: "settings",
+          label: "Settings",
+          content: [
+            standardSection(page),
+            alertsSection(page),
+            section(
+              "owners-and-apps",
+              "Owners and Apps",
+              h("p", { class: "muted" }, "Who may own the organisation, and which Apps may be installed on it."),
+              namesForm(page, "owners"),
+              namesForm(page, "apps"),
+            ),
+          ],
+        },
+        { id: "audit", label: "Audit", content: [auditSection(page)] },
+      ],
+      shell,
+    ),
   );
 }

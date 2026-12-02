@@ -14,7 +14,9 @@
     "run_worker_first": true
   },
   "vars": {
-    "APP_ENV": "development"
+    "APP_ENV": "development",
+    "CORAXIA_URL": "http://127.0.0.1:4175",
+    "ENGAGE_ADMIN_URL": "http://127.0.0.1:4178"
   },
   "d1_databases": [
     {
@@ -39,6 +41,7 @@
         "CORAXIA_URL": "https://coraxia.oneloneraven.com",
         "MINTS_CLIENT_ID": "0cb01d09656cb997714a8d2fd12d4460.access",
         "ENGAGE_URL": "https://engage.oneloneraven.com",
+        "ENGAGE_ADMIN_URL": "https://engage.oneloneraven.com",
         "ENGAGE_RELEASES_CLIENT_ID": "fbfd90c6be527c2e647093bca97269b7.access"
       },
       "assets": {
@@ -106,7 +109,9 @@
         "APP_ENV": "e2e",
         "ADMIN_ACCESS_CHECK": "off",
         "OWNER_EMAIL": "dev@localhost",
-        "ADMIN_HOST": "localhost"
+        "ADMIN_HOST": "localhost",
+        "CORAXIA_URL": "http://127.0.0.1:4175",
+        "ENGAGE_ADMIN_URL": "http://127.0.0.1:4178"
       },
       "assets": {
         "directory": "./dist",

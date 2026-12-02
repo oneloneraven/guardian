@@ -397,6 +397,60 @@ test("record-accepted fails with the modules and flags that changed", async () =
   });
 });
 
+const changedRecord = async (/** @type {string} */ accepted, /** @type {string} */ live) =>
+  REPOSITORY_KINDS["record-accepted"](
+    context({ acceptedSha: "aaa", liveRecord: { sha: "bbb", text: live }, read: stubReader({}, { aaa: accepted }) }),
+  );
+
+test("record-accepted fails with the skipped step that was added", async () => {
+  const result = await changedRecord(record({}), record({ skipped: { production: "later" } }));
+  expect(result).toMatchObject({
+    status: "fail",
+    reason: "`.bootstrap/record.json` changed: skipped +production",
+  });
+});
+
+test("record-accepted fails with the skipped step that was removed", async () => {
+  const result = await changedRecord(record({ skipped: { production: "later" } }), record({}));
+  expect(result).toMatchObject({
+    status: "fail",
+    reason: "`.bootstrap/record.json` changed: skipped \u2212production",
+  });
+});
+
+const NO_CHANGE = "The record changed, but not in any way that changes what Guardian expects";
+
+test("record-accepted passes when only the formatting changed", async () => {
+  const accepted = record({ modules: ["core", "web-app"], flags: { beta: true } });
+  const live = `${JSON.stringify(JSON.parse(accepted), null, 2)}\n`;
+  expect(await changedRecord(accepted, live)).toMatchObject({ status: "pass", reason: NO_CHANGE });
+});
+
+test("record-accepted passes when only the exceptions changed", async () => {
+  const live = record({ exceptions: [{ check: "x", reason: "y" }] });
+  expect(await changedRecord(record({}), live)).toMatchObject({ status: "pass", reason: NO_CHANGE });
+});
+
+test("record-accepted passes when only the module order changed", async () => {
+  const result = await changedRecord(
+    record({ modules: ["core", "web-app"] }),
+    record({ modules: ["web-app", "core"] }),
+  );
+  expect(result).toMatchObject({ status: "pass", reason: NO_CHANGE });
+});
+
+test("record-accepted passes when a flag is only written as false", async () => {
+  expect(await changedRecord(record({}), record({ flags: { beta: false } }))).toMatchObject({ status: "pass" });
+});
+
+test("record-accepted passes when only a skip's reason changed", async () => {
+  const result = await changedRecord(
+    record({ skipped: { production: "a" } }),
+    record({ skipped: { production: "b" } }),
+  );
+  expect(result).toMatchObject({ status: "pass", reason: NO_CHANGE });
+});
+
 test("record-accepted fails with Not accepted yet when nothing has been accepted", async () => {
   const result = await REPOSITORY_KINDS["record-accepted"](context({ liveRecord: { sha: "bbb", text: record({}) } }));
   expect(result).toMatchObject({ status: "fail", reason: "Not accepted yet" });

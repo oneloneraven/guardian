@@ -1,5 +1,15 @@
 import { $, $$, browser, expect } from "@wdio/globals";
-import { api, browserName, mockPage, openTab, RECORDS, RESULTS, SETTINGS } from "./fixtures.js";
+import {
+  api,
+  browserName,
+  mockPage,
+  openTab,
+  RECORDS,
+  RESULTS,
+  SETTINGS,
+  WIDE_CHECKS,
+  wideResults,
+} from "./fixtures.js";
 
 afterEach(async () => {
   await browser.mockRestoreAll();
@@ -103,7 +113,7 @@ describe("admin page", () => {
     await expect($("#panel-tokens")).not.toBeDisplayed();
     const titles = panel =>
       browser.execute(id => [...document.querySelectorAll(`#panel-${id} section h2`)].map(h2 => h2.textContent), panel);
-    expect(await titles("overview")).toEqual(["Results"]);
+    expect(await titles("overview")).toEqual(["Checks"]);
     expect(await titles("events")).toEqual(["Security events"]);
     expect(await titles("repositories")).toEqual(["Repositories"]);
     expect(await titles("exceptions")).toEqual(["Exceptions"]);
@@ -116,28 +126,29 @@ describe("admin page", () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
-    await expect($('li[data-result="engage/deploy-keys"]')).toHaveText(
-      expect.stringContaining("Deploy key `ci box` added"),
-    );
+    await expect($("#panel-overview .cs-side")).toHaveText(expect.stringContaining("Deploy key `ci box` added"));
     await openTab("events");
-    await expect($("#events .rows")).toHaveText(expect.stringContaining("`mallory` added deploy key `ci box`"));
+    await expect($("#events table")).toHaveText(expect.stringContaining("`mallory` added deploy key `ci box`"));
+    await expect($("#events table")).toHaveText(expect.stringContaining("organisation"));
     await openTab("settings");
     await expect($("#standard .state")).toHaveText("Pinned to v1.18.0.");
     await expect($("#owners-values")).toHaveValue("raven");
     await expect($("#apps-values")).toHaveValue("engage, guardian");
     await openTab("repositories");
-    await expect($('li[data-repository="new-thing"]')).toHaveText(
+    await expect($('tr[data-repository="new-thing"]')).toHaveText(
       expect.stringContaining(
         "Expected visibility not set, so its visibility check is Unknown. Set it with Set visibility below.",
       ),
     );
     await openTab("exceptions");
-    await expect($('li[data-exception="1"]')).toHaveText(expect.stringContaining("Better Stack sends uptime pings"));
+    await expect($('tr[data-exception="1"]')).toHaveText(expect.stringContaining("Better Stack sends uptime pings"));
+    await expect($('tr[data-exception="1"]')).toHaveText(expect.stringContaining("BETTER_STACK_TOKEN"));
     await openTab("tokens");
-    await expect($('li[data-token="abc123"]')).toHaveText(expect.stringContaining("Deploys Engage"));
+    await expect($('tr[data-token="abc123"]')).toHaveText(expect.stringContaining("Deploys Engage"));
+    await expect($('tr[data-token="abc123"]')).toHaveText(expect.stringContaining("Engage Deploy"));
     await openTab("audit");
-    await expect($('li[data-audit="2"]')).toHaveText(expect.stringContaining("The owner added an exception"));
-    await expect($('li[data-audit="2"]')).toHaveText(expect.stringContaining("Not announced on Discord yet"));
+    await expect($('tr[data-audit="2"]')).toHaveText(expect.stringContaining("The owner added an exception"));
+    await expect($('tr[data-audit="2"]')).toHaveText(expect.stringContaining("Not announced on Discord yet"));
   });
 
   it("every #tab= link opens its view on first load, with its nav item marked current", async () => {
@@ -262,7 +273,7 @@ describe("admin page", () => {
     await browser.url("/#tab=exceptions");
     await $("#exception-target").waitForExist();
     const options = async id => $$(`#${id} option`).map(option => option.getAttribute("value"));
-    expect(await options("exception-target")).toEqual(["", "organisation", "engage", "new-thing"]);
+    expect(await options("exception-target")).toEqual(["", "organisation", "engage", "guardian", "new-thing"]);
     expect(await options("exception-check")).toEqual([
       "",
       "deploy-keys",
@@ -284,7 +295,7 @@ describe("admin page", () => {
     await $("#exception-target").selectByAttribute("value", "organisation");
     await $("#exception-check").selectByAttribute("value", "org-2fa");
     await $("#exception-reason").setValue("Checked by hand");
-    await $("button=Add exception").click();
+    await $("#exception").$("button=Add exception").click();
     await expect($("#exceptions .saved")).toHaveText("Exception added.");
     expect(post.calls).toHaveLength(1);
     expect(post.calls[0].postData).toBe(
@@ -299,7 +310,7 @@ describe("admin page", () => {
     await browser.url("/#tab=exceptions");
     await $("#exception-target").waitForExist();
     await $("#exception-reason").setValue("Because");
-    await $("button=Add exception").click();
+    await $("#exception").$("button=Add exception").click();
     await expect($("#exception-target-error")).toHaveText("Name the repository, or organisation.");
     await expect($("#exception-check-error")).toHaveText("Name the check, such as visibility.");
     expect(post.calls).toHaveLength(0);
@@ -312,7 +323,7 @@ describe("admin page", () => {
     await browser.url("/#tab=tokens");
     await $("#token-repository").waitForExist();
     const values = await $$("#token-repository option").map(option => option.getAttribute("value"));
-    expect(values).toEqual(["", "engage", "new-thing"]);
+    expect(values).toEqual(["", "engage", "guardian", "new-thing"]);
     await expect($("#token-repository")).toHaveValue("");
     await $("#token-tokenId").setValue("def456");
     await $("#token-name").setValue("Guardian Deploy");
@@ -342,7 +353,7 @@ describe("admin page", () => {
     await $("#exception-target").waitForExist();
     await $("#exception-target").selectByAttribute("value", "engage");
     await $("#exception-check").selectByAttribute("value", "visibility");
-    await $("button=Add exception").click();
+    await $("#exception").$("button=Add exception").click();
     await expect($("#exception-reason-error")).toHaveText("Give a reason: every exception needs one.");
     await expect($("#exception-reason")).toHaveAttribute("aria-invalid", "true");
     await expect($("#exception-reason")).toBeFocused();
@@ -359,7 +370,7 @@ describe("admin page", () => {
     await $("#pin-version").setValue("v1.18.0");
     await $("#pin-sha256").setValue("0".repeat(64));
     await $("button=Pin this standard").click();
-    await expect($("#pin .form-error")).toHaveText(reason);
+    await expect($("#pin .cs-error[role=alert]")).toHaveText(reason);
   });
 
   it("adds and removes an exception against the real API, auditing both", async () => {
@@ -380,32 +391,198 @@ describe("admin page", () => {
     else await check.setValue("visibility");
     await $("#exception-match").setValue(match);
     await $("#exception-reason").setValue("Checked by the e2e suite");
-    await $("button=Add exception").click();
+    await $("#exception").$("button=Add exception").click();
     await expect($("#exceptions .saved")).toHaveText("Exception added.");
-    const row = $(`li[data-exception]*=${match}`);
+    const row = $(`tr[data-exception]*=${match}`);
     await expect(row).toBeExisting();
 
     await row.$("button=Remove").click();
     await row.$("button=Remove for good").click();
     await expect($("#exceptions .saved")).toHaveText("Exception removed.");
-    await expect($(`li[data-exception]*=${match}`)).not.toBeExisting();
+    await expect($(`tr[data-exception]*=${match}`)).not.toBeExisting();
     await openTab("audit");
-    await expect($("#audit .rows")).toHaveText(expect.stringContaining("The owner removed an exception"));
+    await expect($("#audit table")).toHaveText(expect.stringContaining("The owner removed an exception"));
   });
 
-  it("results show failures first, then unknowns, then a count of passes per target", async () => {
+  it("lists every target against every check, the organisation first, with the repository checks before its own", async () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
-    const rows = await $$("#results li[data-result]").map(row => row.getAttribute("data-result"));
-    expect(rows).toEqual(["engage/deploy-keys", "organisation/org-2fa"]);
-    await expect($('li[data-result="engage/deploy-keys"]')).toHaveText(expect.stringContaining("Failed"));
-    await expect($('li[data-result="organisation/org-2fa"]')).toHaveText(expect.stringContaining("Unknown"));
-    await expect($('li[data-result="engage/deploy-keys"] a')).toHaveAttribute(
+    await $("#panel-overview .cs-segmented").$("button=All").click();
+    const rows = await $$("#results tbody tr").map(row => row.getAttribute("data-target"));
+    expect(rows).toEqual(["organisation", "engage", "guardian"]);
+    const heads = await $$("#results thead th").map(head => head.getText());
+    expect(heads).toEqual(["Repository", "Keys", "Secrets", "Visibility", "Hooks", "2FA"]);
+    const titles = await $$("#results thead th[title]").map(head => head.getAttribute("title"));
+    expect(titles).toEqual(["Deploy keys", "Known secrets only", "Visibility", "Webhooks", "Organisation two-factor"]);
+  });
+
+  it("names each cell by its target, the full check title and its state", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $("#panel-overview .cs-segmented").$("button=All").click();
+    for (const name of [
+      "engage, Deploy keys: Fail",
+      "engage, Visibility: Pass",
+      "engage, Webhooks: Excepted",
+      "engage, Known secrets only: Pass",
+      "organisation, Organisation two-factor: Unknown",
+      "guardian, Webhooks: Doesn't apply",
+    ]) {
+      await expect($(`#results button[aria-label="${name}"]`)).toExist();
+    }
+    await expect($('#results button[aria-label="engage, Deploy keys: Fail"]')).toHaveElementClass("cs-fail");
+    await expect($('#results button[aria-label="organisation, Organisation two-factor: Unknown"]')).toHaveElementClass(
+      "cs-unknown",
+    );
+    await expect($('#results button[aria-label="engage, Webhooks: Excepted"]')).toHaveElementClass("cs-excepted");
+    await expect($(`#results button[aria-label="guardian, Webhooks: Doesn't apply"]`)).toHaveElementClass("cs-na");
+  });
+
+  it("opens on Needs attention when anything is failing or unknown, and the filters change the rows", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    const shown = () =>
+      browser.execute(() =>
+        [...document.querySelectorAll("#results tbody tr")].filter(row => !row.hidden).map(row => row.dataset.target),
+      );
+    await expect($("#panel-overview .cs-segmented").$("button=Needs attention")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(await shown()).toEqual(["organisation", "engage"]);
+    await $("#panel-overview .cs-segmented").$("button=Passing").click();
+    await expect($("#panel-overview .cs-segmented").$("button=Passing")).toHaveAttribute("aria-pressed", "true");
+    await expect($("#panel-overview .cs-segmented").$("button=Needs attention")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(await shown()).toEqual(["guardian"]);
+    await $("#panel-overview .cs-segmented").$("button=All").click();
+    expect(await shown()).toEqual(["organisation", "engage", "guardian"]);
+    await expect($("#panel-overview .cs-context")).toHaveText("2 repositories · 1 failing · 1 unknown");
+  });
+
+  it("opens on All when nothing is failing or unknown", async () => {
+    await mockPage({ results: RESULTS.filter(result => result.status === "pass" || result.status === "skipped") });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await expect($("#panel-overview .cs-segmented").$("button=All")).toHaveAttribute("aria-pressed", "true");
+    await expect($("#panel-overview .cs-context")).toHaveText("2 repositories · 0 failing · 0 unknown");
+    await expect($("#panel-overview .cs-side")).toHaveText(expect.stringContaining("Choose a result"));
+  });
+
+  it("says so when no repository matches the filter", async () => {
+    await mockPage({ results: RESULTS.filter(result => result.target === "engage") });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $("#panel-overview .cs-segmented").$("button=Passing").click();
+    await expect($("#results p.empty")).toHaveText("Every repository needs attention.");
+  });
+
+  it("selects the first failing result, and shows its reason, when and the way to fix it", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    const cell = $('#results button[aria-label="engage, Deploy keys: Fail"]');
+    await expect(cell).toHaveAttribute("aria-pressed", "true");
+    const side = $("#panel-overview .cs-side");
+    await expect(side.$("h2")).toHaveText("engage: Deploy keys");
+    await expect(side).toHaveText(expect.stringContaining("Deploy key `ci box` added"));
+    await expect(side).toHaveText(expect.stringContaining("Fail"));
+    await expect(side).toHaveText(expect.stringContaining("27 Nov 2026, 10:15"));
+    await expect(side.$("a=Where to fix it")).toHaveAttribute(
       "href",
       "https://github.com/oneloneraven/engage/settings/keys",
     );
-    await expect($('#results li[data-target="engage"]')).toHaveText("engage: 2 checks pass, 1 skipped");
+    await expect(side.$("button=Add exception")).toExist();
+  });
+
+  it("choosing another result updates the side panel, and a result with no link has no fix link", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $('#results button[aria-label="organisation, Organisation two-factor: Unknown"]').click();
+    const side = $("#panel-overview .cs-side");
+    await expect(side.$("h2")).toHaveText("organisation: Organisation two-factor");
+    await expect(side).toHaveText(expect.stringContaining("GitHub didn't show whether two-factor is required"));
+    await expect(side).toHaveText(expect.stringContaining("Unknown"));
+    await expect(side.$("a=Where to fix it")).not.toExist();
+    await expect($('#results button[aria-label="engage, Deploy keys: Fail"]')).toHaveAttribute("aria-pressed", "false");
+    await $("#panel-overview .cs-segmented").$("button=All").click();
+    await $('#results button[aria-label="engage, Visibility: Pass"]').click();
+    await expect(side).toHaveText(expect.stringContaining("The repository is public"));
+    await expect(side.$("button=Add exception")).not.toExist();
+    await $(`#results button[aria-label="guardian, Webhooks: Doesn't apply"]`).click();
+    await expect(side).toHaveText(expect.stringContaining("doesn't apply"));
+  });
+
+  it("Add exception opens Exceptions with the target and check filled in, ready for the reason", async () => {
+    await mockPage();
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $("#panel-overview .cs-side").$("button=Add exception").click();
+    await expect($("#nav-exceptions")).toHaveAttribute("aria-current", "page");
+    await expect($("#panel-exceptions")).toBeDisplayed();
+    await expect($("#exception-target")).toHaveValue("engage");
+    await expect($("#exception-check")).toHaveValue("deploy-keys");
+    await expect($("#exception-reason")).toBeFocused();
+    expect(await browser.getUrl()).toContain("#tab=exceptions");
+  });
+
+  it("a 16 by 20 grid scrolls inside its panel, not the page, at desktop width", async function () {
+    if (!browser.isBidi) this.skip();
+    await mockPage({ results: wideResults() });
+    await browser.setViewport({ width: 1280, height: 900 });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    await $("#panel-overview .cs-segmented").$("button=All").click();
+    const sizes = await browser.execute(() => {
+      const scroller = document.querySelector("#results .cs-scroll");
+      return {
+        columns: document.querySelectorAll("#results thead th").length,
+        rows: document.querySelectorAll("#results tbody tr").length,
+        inner: scroller.scrollWidth - scroller.clientWidth,
+        page: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(sizes.columns).toBe(WIDE_CHECKS + 1);
+    expect(sizes.rows).toBe(16);
+    expect(sizes.inner).toBeGreaterThan(0);
+    expect(sizes.page).toBeLessThanOrEqual(0);
+  });
+
+  it("shows security events as a table, newest first, with their target and time", async () => {
+    await mockPage();
+    await browser.url("/#tab=events");
+    await $("#events table").waitForExist();
+    const rows = await $$("#events tbody tr").map(row => row.getAttribute("data-event"));
+    expect(rows).toEqual(["engage/2026-11-27T10:14:00.000Z", "organisation/2026-11-27T09:00:00.000Z"]);
+    await expect($(`tr[data-event="engage/2026-11-27T10:14:00.000Z"]`)).toHaveText(
+      expect.stringContaining("27 Nov 2026, 10:14"),
+    );
+  });
+
+  it("keeps every form in a single column no wider than 640px", async function () {
+    if (!browser.isBidi) this.skip();
+    await mockPage();
+    await browser.setViewport({ width: 1280, height: 900 });
+    await browser.url("/");
+    await $("#results").waitForExist();
+    for (const [tab, forms] of [
+      ["repositories", ["repository"]],
+      ["exceptions", ["exception"]],
+      ["tokens", ["token"]],
+      ["settings", ["pin", "owners", "apps"]],
+    ]) {
+      await openTab(tab);
+      for (const id of forms) {
+        const width = await browser.execute(form => document.getElementById(form).getBoundingClientRect().width, id);
+        expect({ id, fits: width > 0 && width <= 640 }).toEqual({ id, fits: true });
+      }
+    }
   });
 
   it("shows the empty states for results and events", async () => {
@@ -429,7 +606,7 @@ describe("admin page", () => {
     const get = await browser.mock(api("/api/repositories/engage/record"), { method: "get" });
     await get.respond(RECORDS, { statusCode: 200, headers: { "Content-Type": "application/json" } });
     await browser.url("/#tab=repositories");
-    const row = $('li[data-repository="engage"]');
+    const row = $('tr[data-repository="engage"]');
     await row.waitForExist();
     await row.$("button=Show changes").click();
     await expect(row.$(".record-detail")).toHaveText(expect.stringContaining("Modules: +js-toolchain −web-app"));
@@ -454,9 +631,9 @@ describe("admin page", () => {
       { statusCode: 502, headers: { "Content-Type": "application/json" } },
     );
     await browser.url("/#tab=repositories");
-    const row = $('li[data-repository="engage"]');
+    const row = $('tr[data-repository="engage"]');
     await row.waitForExist();
     await row.$("button=Show changes").click();
-    await expect(row.$(".form-error")).toHaveText("Couldn't read the record from GitHub: try again in a minute.");
+    await expect(row.$(".cs-error")).toHaveText("Couldn't read the record from GitHub: try again in a minute.");
   });
 });

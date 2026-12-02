@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { $, browser, expect } from "@wdio/globals";
-import { api, mockPage, openTab, RECORDS } from "./fixtures.js";
+import { api, mockPage, openTab, RECORDS, wideResults } from "./fixtures.js";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PAGES = ["/"];
@@ -53,12 +53,22 @@ for (const colorScheme of ["light", "dark"]) {
         await browser.url("/");
         await $("#results").waitForExist();
         await openTab("repositories");
-        const row = $('li[data-repository="engage"]');
+        const row = $('tr[data-repository="engage"]');
         await row.waitForExist();
         await row.$("button=Show changes").click();
         await row.$("button=Accept this record").waitForClickable();
         await row.$("button=Accept this record").click();
         await expect(row.$(".record-detail")).toHaveText(expect.stringContaining("Accept this record for engage?"));
+        expect(await violations()).toEqual([]);
+        await browser.mockRestoreAll();
+      });
+
+      it("a wide results grid with a failing result selected has no WCAG 2.2 AA violations", async function () {
+        if (!browser.isBidi) this.skip();
+        await mockPage({ results: wideResults() });
+        await browser.url("/");
+        await $("#results").waitForExist();
+        await $("#panel-overview .cs-segmented").$("button=All").click();
         expect(await violations()).toEqual([]);
         await browser.mockRestoreAll();
       });

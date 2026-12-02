@@ -80,7 +80,41 @@ export const RESULTS = [
     link: null,
     checkedAt: "2026-11-27T10:15:00.000Z",
   },
+  {
+    target: "guardian",
+    check: "visibility",
+    title: "Visibility",
+    status: "pass",
+    reason: "The repository is public",
+    link: null,
+    checkedAt: "2026-11-27T10:15:00.000Z",
+  },
+  {
+    target: "guardian",
+    check: "deploy-keys",
+    title: "Deploy keys",
+    status: "pass",
+    reason: "No deploy keys",
+    link: null,
+    checkedAt: "2026-11-27T10:15:00.000Z",
+  },
 ];
+
+export const WIDE_REPOSITORIES = 16;
+export const WIDE_CHECKS = 20;
+
+export const wideResults = () =>
+  Array.from({ length: WIDE_REPOSITORIES }, (_, r) =>
+    Array.from({ length: WIDE_CHECKS }, (_, c) => ({
+      target: `repository-${String(r + 1).padStart(2, "0")}`,
+      check: `check-${String(c + 1).padStart(2, "0")}`,
+      title: `A rather long title for check ${c + 1}`,
+      status: r === 0 && c === 0 ? "fail" : "pass",
+      reason: "Reason",
+      link: null,
+      checkedAt: "2026-11-27T10:15:00.000Z",
+    })),
+  ).flat();
 
 export const EVENTS = [
   {

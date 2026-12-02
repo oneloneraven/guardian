@@ -2,7 +2,7 @@ import { h } from "./dom.js";
 
 const PREFIX = "#tab=";
 
-/** @typedef {{ id: string, label: string, badge?: { count: number, meaning: string }, content: Node[] }} View */
+/** @typedef {{ id: string, label: string, badge?: { count: number, meaning: string }, header?: Node[], content: Node[] }} View */
 
 /**
  * @param {string} hash
@@ -16,6 +16,15 @@ export function tabFromHash(hash, ids, fallback) {
 
 /** @type {AbortController | null} */
 let listening = null;
+
+/** @type {((id: string) => void) | null} */
+let open = null;
+
+/**
+ * Opens a view and puts it in the URL, as choosing it from the navigation does.
+ * @param {string} id
+ */
+export const goTo = id => open?.(id);
 
 /**
  * The left navigation's items, and a panel for each view. The selected view lives in the URL hash, so reload and the back button keep it.
@@ -41,6 +50,7 @@ export function renderTabs(views, { nav, closeMenu }) {
     select(id);
     if (location.hash !== `${PREFIX}${id}`) location.hash = `${PREFIX}${id}`;
   };
+  open = choose;
   for (const view of views) {
     const link = h(
       "a",
@@ -65,8 +75,8 @@ export function renderTabs(views, { nav, closeMenu }) {
     );
     const panel = h(
       "div",
-      { id: `panel-${view.id}`, class: "panel" },
-      h("div", { class: "cs-page-header" }, h("h1", { class: "cs-title" }, view.label)),
+      { id: `panel-${view.id}`, class: "view" },
+      h("div", { class: "cs-page-header" }, h("h1", { class: "cs-title" }, view.label), ...(view.header ?? [])),
       ...view.content,
     );
     parts.set(view.id, { link, panel });

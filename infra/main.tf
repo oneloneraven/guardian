@@ -6,6 +6,10 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "~> 5.0"
     }
+    betteruptime = {
+      source  = "BetterStackHQ/better-uptime"
+      version = "~> 0.22"
+    }
   }
 
   # The endpoint is passed at init: -backend-config="endpoints={s3=\"https://<account id>.r2.cloudflarestorage.com\"}"

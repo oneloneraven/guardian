@@ -1,8 +1,10 @@
 import * as api from "./api.js";
 import { checkOptions, repositoryOptions, targetOptions } from "./choices.js";
+import { emptyState, panel, table } from "./components.js";
 import { h } from "./dom.js";
+import { eventsView, resultsView } from "./results-page.js";
 import { failingCount, sweepLine } from "./shell.js";
-import { renderTabs } from "./tabs.js";
+import { goTo, renderTabs } from "./tabs.js";
 import { checkException, checkPin, checkToken, describeChange, diffRecords, parseNames } from "./validate.js";
 import { when } from "./when.js";
 
@@ -20,18 +22,22 @@ function field(formId, { name, label, hint, type = "input", options = [], value 
   const hintId = hint ? `${id}-hint` : null;
   const control =
     type === "select"
-      ? h("select", { id, name }, ...options.map(([v, text]) => h("option", { value: v, selected: v === value }, text)))
+      ? h(
+          "select",
+          { id, name, class: "cs-input" },
+          ...options.map(([v, text]) => h("option", { value: v, selected: v === value }, text)),
+        )
       : type === "textarea"
-        ? h("textarea", { id, name, rows: 2, autocomplete, spellcheck: "false" }, value)
-        : h("input", { id, name, type: "text", value, autocomplete, spellcheck: "false" });
+        ? h("textarea", { id, name, class: "cs-input", rows: 2, autocomplete, spellcheck: "false" }, value)
+        : h("input", { id, name, class: "cs-input", type: "text", value, autocomplete, spellcheck: "false" });
   if (hintId) control.setAttribute("aria-describedby", hintId);
   return h(
     "div",
-    { class: "field" },
-    h("label", { for: id }, label),
-    hint ? h("p", { id: hintId, class: "hint" }, hint) : null,
+    { class: "cs-field" },
+    h("label", { class: "cs-label", for: id }, label),
     control,
-    h("p", { id: errorId, class: "field-error", hidden: true }),
+    hint ? h("p", { id: hintId, class: "cs-hint" }, hint) : null,
+    h("p", { id: errorId, class: "cs-error", hidden: true }),
   );
 }
 
@@ -69,12 +75,13 @@ function showErrors(form, errors) {
  * @param {{ id: string, section: string, fields: FieldSpec[], submit: string, check: (values: Record<string, string>) => Record<string, string | undefined>, send: (values: Record<string, string>) => Promise<unknown>, saved: string }} options
  */
 function settingsForm(page, { id, section, fields, submit, check, send, saved }) {
-  const failure = h("p", { class: "form-error", role: "alert" });
-  const button = h("button", { type: "submit", class: "primary" }, submit);
+  const failure = h("p", { class: "cs-error", role: "alert" });
+  const button = h("button", { type: "submit", class: "cs-button cs-primary" }, submit);
   const form = h(
     "form",
     {
       id,
+      class: "stack",
       novalidate: true,
       onsubmit: async (/** @type {SubmitEvent} */ event) => {
         event.preventDefault();
@@ -106,14 +113,14 @@ function settingsForm(page, { id, section, fields, submit, check, send, saved })
  */
 function removeControl(page, { section, label, question, remove, removed }) {
   const wrapper = h("div", { class: "remove" });
-  const failure = h("p", { class: "form-error", role: "alert" });
+  const failure = h("p", { class: "cs-error", role: "alert" });
   const ask = () => {
-    const keep = h("button", { type: "button", onclick: () => reset(true) }, "Keep it");
+    const keep = h("button", { type: "button", class: "cs-button cs-small", onclick: () => reset(true) }, "Keep it");
     const confirm = h(
       "button",
       {
         type: "button",
-        class: "danger solid",
+        class: "cs-button cs-small cs-destructive",
         onclick: async () => {
           confirm.disabled = true;
           try {
@@ -131,7 +138,11 @@ function removeControl(page, { section, label, question, remove, removed }) {
     keep.focus();
   };
   const reset = (/** @type {boolean} */ focus) => {
-    const button = h("button", { type: "button", class: "danger", "aria-label": label, onclick: ask }, "Remove");
+    const button = h(
+      "button",
+      { type: "button", class: "cs-button cs-small cs-destructive", "aria-label": label, onclick: ask },
+      "Remove",
+    );
     wrapper.replaceChildren(button);
     if (focus) button.focus();
   };
@@ -139,19 +150,33 @@ function removeControl(page, { section, label, question, remove, removed }) {
   return wrapper;
 }
 
+/** The line a panel's saved or failed change reports to. */
+const saved = () => h("p", { class: "saved", role: "status" });
+
 /**
+ * A panel of forms, capped at a readable width.
  * @param {string} id
  * @param {string} title
  * @param {...(Node | string | null)} children
  */
-const section = (id, title, ...children) =>
-  h(
-    "section",
-    { id, "aria-labelledby": `${id}-title` },
-    h("h2", { id: `${id}-title`, tabindex: "-1" }, title),
-    h("p", { class: "saved", role: "status" }),
-    ...children,
-  );
+const formPanel = (id, title, ...children) =>
+  panel(id, title, [saved(), h("div", { class: "panel-body" }, ...children)], { narrow: true });
+
+/**
+ * A form below a panel's table.
+ * @param {string} title
+ * @param {HTMLFormElement} form
+ */
+const addForm = (title, form) => h("div", { class: "panel-body add" }, h("h3", { class: "cs-heading" }, title), form);
+
+/**
+ * A panel of rows with a form to add one.
+ * @param {string} id
+ * @param {string} title
+ * @param {Node} list
+ * @param {Node} add
+ */
+const listPanel = (id, title, list, add) => panel(id, title, [saved(), list, add]);
 
 /** @param {Page} page */
 function standardSection(page) {
@@ -161,7 +186,7 @@ function standardSection(page) {
     : standard.unknown
       ? h("p", { class: "state attention" }, `${standard.version ?? "The pin"} isn't in use: ${standard.unknown}.`)
       : h("p", { class: "state" }, `Pinned to ${standard.version}.`);
-  return section(
+  return formPanel(
     "standard",
     "Standard",
     state,
@@ -183,7 +208,7 @@ function standardSection(page) {
 /** @param {Page} page */
 function alertsSection(page) {
   const { enabled } = page.settings.alerts;
-  const failure = h("p", { class: "form-error", role: "alert" });
+  const failure = h("p", { class: "cs-error", role: "alert" });
   const wrapper = h("div", { class: "remove" });
   /**
    * @param {boolean} next
@@ -201,10 +226,10 @@ function alertsSection(page) {
     }
   };
   const ask = () => {
-    const keep = h("button", { type: "button", onclick: () => reset(true) }, "Keep them on");
+    const keep = h("button", { type: "button", class: "cs-button", onclick: () => reset(true) }, "Keep them on");
     const confirm = h(
       "button",
-      { type: "button", class: "danger solid", onclick: () => change(false, confirm) },
+      { type: "button", class: "cs-button cs-destructive", onclick: () => change(false, confirm) },
       "Turn them off",
     );
     wrapper.replaceChildren(
@@ -216,13 +241,17 @@ function alertsSection(page) {
   };
   const reset = (/** @type {boolean} */ focus) => {
     const button = enabled
-      ? h("button", { type: "button", class: "danger", onclick: ask }, "Turn check alerts off")
-      : h("button", { type: "button", class: "primary", onclick: () => change(true, button) }, "Turn check alerts on");
+      ? h("button", { type: "button", class: "cs-button cs-destructive", onclick: ask }, "Turn check alerts off")
+      : h(
+          "button",
+          { type: "button", class: "cs-button cs-primary", onclick: () => change(true, button) },
+          "Turn check alerts on",
+        );
     wrapper.replaceChildren(button, failure);
     if (focus) button.focus();
   };
   reset(false);
-  return section(
+  return formPanel(
     "alerts",
     "Alerts",
     h(
@@ -280,11 +309,12 @@ const VISIBILITY = [
 function recordControl(page, name) {
   const wrapper = h("div", { class: "record" });
   const detail = h("div", { class: "record-detail", "aria-live": "polite" });
-  const failure = h("p", { class: "form-error", role: "alert" });
+  const failure = h("p", { class: "cs-error", role: "alert" });
   const show = h(
     "button",
     {
       type: "button",
+      class: "cs-button cs-small",
       "aria-label": `Show changes to ${name}'s record`,
       onclick: async () => {
         show.disabled = true;
@@ -316,7 +346,7 @@ function recordControl(page, name) {
     const diff = diffRecords(accepted, live);
     const accept = h(
       "button",
-      { type: "button", class: "primary", onclick: () => ask(accepted, live) },
+      { type: "button", class: "cs-button cs-small cs-primary", onclick: () => ask(accepted, live) },
       "Accept this record",
     );
     detail.replaceChildren(
@@ -336,7 +366,7 @@ function recordControl(page, name) {
       "button",
       {
         type: "button",
-        class: "primary",
+        class: "cs-button cs-small cs-primary",
         onclick: async () => {
           confirm.disabled = true;
           failure.textContent = "";
@@ -351,7 +381,11 @@ function recordControl(page, name) {
       },
       "Accept record",
     );
-    const cancel = h("button", { type: "button", onclick: () => present(accepted, live) }, "Not yet");
+    const cancel = h(
+      "button",
+      { type: "button", class: "cs-button cs-small", onclick: () => present(accepted, live) },
+      "Not yet",
+    );
     detail.replaceChildren(
       h("p", null, `Accept this record for ${name}? Guardian will expect the modules and flags it lists.`),
       h("div", { class: "actions" }, confirm, cancel),
@@ -365,44 +399,47 @@ function recordControl(page, name) {
 /** @param {Page} page */
 function repositoriesSection(page) {
   const { repositories } = page.settings;
-  const rows = repositories.length
-    ? h(
-        "ul",
-        { class: "rows" },
-        ...repositories.map(repository =>
+  const list = repositories.length
+    ? table(
+        "Repositories",
+        [{ text: "Repository" }, { text: "Expected visibility" }, { text: "Record" }],
+        repositories.map(repository =>
           h(
-            "li",
+            "tr",
             { "data-repository": repository.name },
-            h("p", { class: "row-title" }, repository.name),
+            h("th", { scope: "row", class: "name" }, repository.name),
             h(
-              "p",
-              { class: repository.expectedVisibility ? "muted" : "attention" },
+              "td",
+              { class: repository.expectedVisibility ? "wrap muted" : "wrap attention" },
               repository.expectedVisibility
                 ? `Expected to be ${repository.expectedVisibility}.`
                 : "Expected visibility not set, so its visibility check is Unknown. Set it with Set visibility below.",
             ),
-            recordControl(page, repository.name),
+            h("td", { class: "wrap" }, recordControl(page, repository.name)),
           ),
         ),
       )
-    : h("p", { class: "empty" }, "No repositories yet. Set one's expected visibility below.");
-  return section(
+    : emptyState("No repositories yet. Set one's expected visibility below.");
+  return listPanel(
     "repositories",
     "Repositories",
-    rows,
-    settingsForm(page, {
-      id: "repository",
-      section: "repositories",
-      fields: [
-        { name: "name", label: "Repository" },
-        { name: "visibility", label: "Expected visibility", type: "select", options: VISIBILITY, value: "public" },
-      ],
-      submit: "Set visibility",
-      check: values =>
-        /^[A-Za-z0-9._-]{1,100}$/.test(values.name.trim()) ? {} : { name: "Give the repository's name." },
-      send: values => api.putRepository(values.name.trim(), /** @type {"public" | "private"} */ (values.visibility)),
-      saved: "Expected visibility saved.",
-    }),
+    list,
+    addForm(
+      "Set visibility",
+      settingsForm(page, {
+        id: "repository",
+        section: "repositories",
+        fields: [
+          { name: "name", label: "Repository" },
+          { name: "visibility", label: "Expected visibility", type: "select", options: VISIBILITY, value: "public" },
+        ],
+        submit: "Set visibility",
+        check: values =>
+          /^[A-Za-z0-9._-]{1,100}$/.test(values.name.trim()) ? {} : { name: "Give the repository's name." },
+        send: values => api.putRepository(values.name.trim(), /** @type {"public" | "private"} */ (values.visibility)),
+        saved: "Expected visibility saved.",
+      }),
+    ),
   );
 }
 
@@ -410,267 +447,186 @@ function repositoriesSection(page) {
 function exceptionsSection(page) {
   const { exceptions } = page.settings;
   const checks = checkOptions(page.results);
-  const rows = exceptions.length
-    ? h(
-        "ul",
-        { class: "rows" },
-        ...exceptions.map(exception =>
+  const list = exceptions.length
+    ? table(
+        "Exceptions",
+        [
+          { text: "Check" },
+          { text: "Target" },
+          { text: "Only where it matches" },
+          { text: "Reason" },
+          { text: "Action", class: "cs-actions" },
+        ],
+        exceptions.map(exception =>
           h(
-            "li",
+            "tr",
             { "data-exception": String(exception.id) },
-            h("p", { class: "row-title" }, `${exception.check} on ${exception.target}`),
-            exception.match ? h("p", { class: "muted" }, `Only where it matches ${exception.match}`) : null,
-            h("p", null, exception.reason),
-            removeControl(page, {
-              section: "exceptions",
-              label: `Remove the ${exception.check} exception on ${exception.target}`,
-              question: `Remove the ${exception.check} exception on ${exception.target}? The check applies again.`,
-              remove: () => api.removeException(exception.id),
-              removed: "Exception removed.",
-            }),
+            h("td", null, exception.check),
+            h("td", null, exception.target),
+            h("td", { class: exception.match ? null : "muted" }, exception.match ?? "Anywhere"),
+            h("td", { class: "wrap" }, exception.reason),
+            h(
+              "td",
+              { class: "cs-actions wrap" },
+              removeControl(page, {
+                section: "exceptions",
+                label: `Remove the ${exception.check} exception on ${exception.target}`,
+                question: `Remove the ${exception.check} exception on ${exception.target}? The check applies again.`,
+                remove: () => api.removeException(exception.id),
+                removed: "Exception removed.",
+              }),
+            ),
           ),
         ),
       )
-    : h("p", { class: "empty" }, "No exceptions: every check applies everywhere.");
-  return section(
+    : emptyState("No exceptions: every check applies everywhere.");
+  return listPanel(
     "exceptions",
     "Exceptions",
-    rows,
-    h("h3", null, "Add an exception"),
-    settingsForm(page, {
-      id: "exception",
-      section: "exceptions",
-      fields: [
-        {
-          name: "target",
-          label: "Repository, or organisation",
-          type: "select",
-          options: targetOptions(page.settings, page.results),
-        },
-        checks
-          ? { name: "check", label: "Check", type: "select", options: checks }
-          : { name: "check", label: "Check", hint: "Its id, such as secrets-known." },
-        { name: "match", label: "Only where it matches (optional)", hint: "Such as a secret's name." },
-        { name: "reason", label: "Reason", type: "textarea" },
-      ],
-      submit: "Add exception",
-      check: values =>
-        checkException({ target: values.target, check: values.check, match: values.match, reason: values.reason }),
-      send: values =>
-        api.addException({
-          target: values.target.trim(),
-          check: values.check.trim(),
-          ...(values.match.trim() && { match: values.match.trim() }),
-          reason: values.reason.trim(),
-        }),
-      saved: "Exception added.",
-    }),
+    list,
+    addForm(
+      "Add an exception",
+      settingsForm(page, {
+        id: "exception",
+        section: "exceptions",
+        fields: [
+          {
+            name: "target",
+            label: "Repository, or organisation",
+            type: "select",
+            options: targetOptions(page.settings, page.results),
+          },
+          checks
+            ? { name: "check", label: "Check", type: "select", options: checks }
+            : { name: "check", label: "Check", hint: "Its id, such as secrets-known." },
+          { name: "match", label: "Only where it matches (optional)", hint: "Such as a secret's name." },
+          { name: "reason", label: "Reason", type: "textarea" },
+        ],
+        submit: "Add exception",
+        check: values =>
+          checkException({ target: values.target, check: values.check, match: values.match, reason: values.reason }),
+        send: values =>
+          api.addException({
+            target: values.target.trim(),
+            check: values.check.trim(),
+            ...(values.match.trim() && { match: values.match.trim() }),
+            reason: values.reason.trim(),
+          }),
+        saved: "Exception added.",
+      }),
+    ),
   );
 }
 
 /** @param {Page} page */
 function tokensSection(page) {
   const { tokens } = page.settings;
-  const rows = tokens.length
-    ? h(
-        "ul",
-        { class: "rows" },
-        ...tokens.map(token =>
+  const list = tokens.length
+    ? table(
+        "Known tokens",
+        [
+          { text: "Name" },
+          { text: "Token id" },
+          { text: "Repository" },
+          { text: "Purpose" },
+          { text: "Action", class: "cs-actions" },
+        ],
+        tokens.map(token =>
           h(
-            "li",
+            "tr",
             { "data-token": token.tokenId },
-            h("p", { class: "row-title" }, token.name),
-            h("p", { class: "muted" }, token.repository ? `${token.tokenId} · ${token.repository}` : token.tokenId),
-            h("p", null, token.purpose),
-            removeControl(page, {
-              section: "tokens",
-              label: `Remove the token ${token.name}`,
-              question: `Remove ${token.name}? Its actions will alert as unknown.`,
-              remove: () => api.removeToken(token.tokenId),
-              removed: "Token removed.",
-            }),
+            h("th", { scope: "row", class: "name" }, token.name),
+            h("td", null, token.tokenId),
+            h("td", { class: token.repository ? null : "muted" }, token.repository ?? "None"),
+            h("td", { class: "wrap" }, token.purpose),
+            h(
+              "td",
+              { class: "cs-actions wrap" },
+              removeControl(page, {
+                section: "tokens",
+                label: `Remove the token ${token.name}`,
+                question: `Remove ${token.name}? Its actions will alert as unknown.`,
+                remove: () => api.removeToken(token.tokenId),
+                removed: "Token removed.",
+              }),
+            ),
           ),
         ),
       )
-    : h("p", { class: "empty" }, "No known tokens. Add each one Bootstrap prints when it creates a token.");
-  return section(
+    : emptyState("No known tokens. Add each one Bootstrap prints when it creates a token.");
+  return listPanel(
     "tokens",
     "Known tokens",
-    rows,
-    h("h3", null, "Add a token"),
-    settingsForm(page, {
-      id: "token",
-      section: "tokens",
-      fields: [
-        { name: "tokenId", label: "Token id" },
-        { name: "name", label: "Name" },
-        {
-          name: "purpose",
-          label: "Purpose",
-          type: "textarea",
-          hint: "What the token is for, for example “Deploys Guardian”.",
-        },
-        {
-          name: "repository",
-          label: "Repository (optional)",
-          type: "select",
-          options: repositoryOptions(page.settings, page.results),
-        },
-      ],
-      submit: "Add token",
-      check: values =>
-        checkToken({
-          tokenId: values.tokenId,
-          name: values.name,
-          purpose: values.purpose,
-          repository: values.repository,
-        }),
-      send: values =>
-        api.addToken({
-          tokenId: values.tokenId.trim(),
-          name: values.name.trim(),
-          purpose: values.purpose.trim(),
-          ...(values.repository.trim() && { repository: values.repository.trim() }),
-        }),
-      saved: "Token added.",
-    }),
+    list,
+    addForm(
+      "Add a token",
+      settingsForm(page, {
+        id: "token",
+        section: "tokens",
+        fields: [
+          { name: "tokenId", label: "Token id" },
+          { name: "name", label: "Name" },
+          {
+            name: "purpose",
+            label: "Purpose",
+            type: "textarea",
+            hint: "What the token is for, for example “Deploys Guardian”.",
+          },
+          {
+            name: "repository",
+            label: "Repository (optional)",
+            type: "select",
+            options: repositoryOptions(page.settings, page.results),
+          },
+        ],
+        submit: "Add token",
+        check: values =>
+          checkToken({
+            tokenId: values.tokenId,
+            name: values.name,
+            purpose: values.purpose,
+            repository: values.repository,
+          }),
+        send: values =>
+          api.addToken({
+            tokenId: values.tokenId.trim(),
+            name: values.name.trim(),
+            purpose: values.purpose.trim(),
+            ...(values.repository.trim() && { repository: values.repository.trim() }),
+          }),
+        saved: "Token added.",
+      }),
+    ),
   );
 }
 
 /** @param {Page} page */
 function auditSection(page) {
   const { audit } = page.settings;
-  return section(
+  return panel(
     "audit",
     "Settings audit",
     audit.length
-      ? h(
-          "ol",
-          { class: "rows" },
-          ...audit.map(entry =>
+      ? table(
+          "Settings audit",
+          [{ text: "When" }, { text: "Change" }, { text: "Discord" }],
+          audit.map(entry =>
             h(
-              "li",
+              "tr",
               { "data-audit": String(entry.id) },
-              h("p", null, describeChange(entry)),
+              h("td", null, h("time", { datetime: entry.changedAt }, when(entry.changedAt))),
+              h("td", { class: "wrap" }, describeChange(entry)),
               h(
-                "p",
-                { class: "muted" },
-                h("time", { datetime: entry.changedAt }, when(entry.changedAt)),
-                entry.notified ? null : " · Not announced on Discord yet",
+                "td",
+                { class: entry.notified ? null : "wrap attention" },
+                entry.notified ? "Announced" : "Not announced on Discord yet",
               ),
             ),
           ),
         )
-      : h("p", { class: "empty" }, "No changes yet. Every change is listed here and announced on Discord."),
+      : emptyState("No changes yet. Every change is listed here and announced on Discord."),
   );
 }
-
-/** @param {Page} page */
-function resultsSection(page) {
-  const { results } = page;
-  if (!results) {
-    return section(
-      "results",
-      "Results",
-      h("p", { class: "form-error" }, "Couldn't load the results: reload the page to try again."),
-    );
-  }
-  if (results.length === 0) {
-    return section(
-      "results",
-      "Results",
-      h("p", { class: "empty" }, "No results yet. The first sweep runs within 15 minutes."),
-    );
-  }
-  const problems = results.filter(result => result.status === "fail" || result.status === "unknown");
-  /** @type {Map<string, { pass: number, skipped: number }>} */
-  const counts = new Map();
-  for (const result of results) {
-    const count = counts.get(result.target) ?? { pass: 0, skipped: 0 };
-    if (result.status === "pass") count.pass++;
-    if (result.status === "skipped") count.skipped++;
-    counts.set(result.target, count);
-  }
-  const lines = [...counts]
-    .filter(([, count]) => count.pass > 0 || count.skipped > 0)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([target, { pass, skipped }]) =>
-      h(
-        "li",
-        { "data-target": target },
-        `${target}: ${pass} ${pass === 1 ? "check passes" : "checks pass"}${skipped ? `, ${skipped} skipped` : ""}`,
-      ),
-    );
-  return section(
-    "results",
-    "Results",
-    problems.length
-      ? h(
-          "ul",
-          { class: "rows" },
-          ...problems.map(result =>
-            h(
-              "li",
-              { "data-result": `${result.target}/${result.check}`, "data-status": result.status },
-              h("p", { class: "row-title" }, `${result.target}: ${result.title}`),
-              h(
-                "p",
-                { class: result.status === "fail" ? "attention" : "muted" },
-                result.status === "fail" ? "Failed" : "Unknown",
-              ),
-              h("p", null, result.reason ?? ""),
-              result.link
-                ? h(
-                    "a",
-                    {
-                      href: result.link,
-                      target: "_blank",
-                      rel: "noopener noreferrer",
-                      "aria-label": `Fix on GitHub: ${result.title} on ${result.target}`,
-                    },
-                    "Fix on GitHub",
-                  )
-                : null,
-            ),
-          ),
-        )
-      : h("p", { class: "state" }, "Nothing is failing or unknown."),
-    lines.length ? h("ul", { class: "counts" }, ...lines) : null,
-  );
-}
-
-/** @param {Page} page */
-function eventsSection(page) {
-  const { events } = page;
-  if (!events) {
-    return section(
-      "events",
-      "Security events",
-      h("p", { class: "form-error" }, "Couldn't load the events: reload the page to try again."),
-    );
-  }
-  return section(
-    "events",
-    "Security events",
-    events.length
-      ? h(
-          "ol",
-          { class: "rows" },
-          ...events.map(event =>
-            h(
-              "li",
-              { "data-event": `${event.target}/${event.at}` },
-              h("p", null, event.detail ?? event.action),
-              h("p", { class: "muted" }, `${event.target} · `, h("time", { datetime: event.at }, when(event.at))),
-            ),
-          ),
-        )
-      : h("p", { class: "empty" }, "No security events yet."),
-  );
-}
-
-const ABOUT =
-  "A read-only watch over One Lone Raven's repositories and Cloudflare account. Settings change only here, and every change is announced.";
 
 /**
  * @param {ReturnType<typeof import("./shell.js").renderShell>} shell
@@ -678,6 +634,22 @@ const ABOUT =
  */
 export function renderSettings(shell, page) {
   shell.update({ links: page.settings.links, sweep: sweepLine(page.results, page.settings.standard) });
+  /**
+   * Opens Exceptions with the result's target and check chosen, ready for a reason.
+   * @param {string} target
+   * @param {string} check
+   */
+  const addException = (target, check) => {
+    for (const [id, value] of [
+      ["exception-target", target],
+      ["exception-check", check],
+    ]) {
+      /** @type {HTMLInputElement | HTMLSelectElement} */ (document.getElementById(id)).value = value;
+    }
+    goTo("exceptions");
+    document.getElementById("exception-reason")?.focus();
+  };
+  const results = resultsView(page, { addException });
   shell.main.replaceChildren(
     ...renderTabs(
       [
@@ -685,9 +657,10 @@ export function renderSettings(shell, page) {
           id: "overview",
           label: "Results",
           badge: { count: failingCount(page.results), meaning: "failing" },
-          content: [h("p", { class: "muted" }, ABOUT), resultsSection(page)],
+          header: results.header,
+          content: results.content,
         },
-        { id: "events", label: "Events", content: [eventsSection(page)] },
+        { id: "events", label: "Events", content: eventsView(page) },
         { id: "repositories", label: "Repositories", content: [repositoriesSection(page)] },
         { id: "exceptions", label: "Exceptions", content: [exceptionsSection(page)] },
         { id: "tokens", label: "Tokens", content: [tokensSection(page)] },
@@ -697,7 +670,7 @@ export function renderSettings(shell, page) {
           content: [
             standardSection(page),
             alertsSection(page),
-            section(
+            formPanel(
               "owners-and-apps",
               "Owners and Apps",
               h("p", { class: "muted" }, "Who may own the organisation, and which Apps may be installed on it."),

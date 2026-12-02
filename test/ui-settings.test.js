@@ -34,6 +34,8 @@ test("a pin needs a version and a 64-character checksum", () => {
     sha256: "Paste the 64-character SHA-256 of standard.json.",
   });
   expect(checkPin({ version: "v1.18.0", sha256: "A".repeat(64) })).toEqual({});
+  expect(checkPin({ version: "v1.18.0", sha256: `sha256:${"a".repeat(64)}` })).toEqual({});
+  expect(checkPin({ version: "v1.18.0", sha256: `sha256:${"a".repeat(63)}` }).sha256).toBeTruthy();
 });
 
 test("names are read from commas, spaces or new lines", () => {

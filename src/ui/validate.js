@@ -43,7 +43,8 @@ export function checkPin({ version, sha256 }) {
   /** @type {FieldErrors} */
   const errors = {};
   if (!/^v\d+\.\d+\.\d+$/.test(version.trim())) errors.version = "Use a release tag such as v1.18.0.";
-  if (!/^[0-9a-fA-F]{64}$/.test(sha256.trim())) errors.sha256 = "Paste the 64-character SHA-256 of standard.json.";
+  if (!/^(?:sha256:)?[0-9a-f]{64}$/i.test(sha256.trim()))
+    errors.sha256 = "Paste the 64-character SHA-256 of standard.json.";
   return errors;
 }
 

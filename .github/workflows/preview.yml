@@ -24,6 +24,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
       pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -105,6 +106,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     steps:
       - name: Get a Cloudflare credential
         uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@a0e5ef3d80c73876360a864b2f65a53af0ab287a # v0.15.0

@@ -2,7 +2,7 @@ import { h } from "./dom.js";
 
 const PREFIX = "#tab=";
 
-/** @typedef {{ id: string, label: string, content: Node[] }} Tab */
+/** @typedef {{ id: string, label: string, badge?: { count: number, meaning: string }, content: Node[] }} View */
 
 /**
  * @param {string} hash
@@ -14,72 +14,62 @@ export function tabFromHash(hash, ids, fallback) {
   return ids.includes(id) ? id : fallback;
 }
 
-/**
- * The tab a key moves to, or null when the key doesn't move between tabs.
- * @param {string[]} ids
- * @param {string} current
- * @param {string} key
- */
-export function tabAfterKey(ids, current, key) {
-  const index = ids.indexOf(current);
-  if (key === "ArrowRight") return ids[(index + 1) % ids.length];
-  if (key === "ArrowLeft") return ids[(index - 1 + ids.length) % ids.length];
-  if (key === "Home") return ids[0];
-  if (key === "End") return ids[ids.length - 1];
-  return null;
-}
-
 /** @type {AbortController | null} */
 let listening = null;
 
 /**
- * A tab list and its panels. The selected tab lives in the URL hash, so reload and the back button keep it.
- * @param {Tab[]} tabs
- * @returns {Node[]}
+ * The left navigation's items, and a panel for each view. The selected view lives in the URL hash, so reload and the back button keep it.
+ * @param {View[]} views
+ * @param {{ nav: HTMLElement, closeMenu: () => void }} shell
+ * @returns {HTMLElement[]} the panels, for the main area
  */
-export function renderTabs(tabs) {
-  const ids = tabs.map(tab => tab.id);
+export function renderTabs(views, { nav, closeMenu }) {
+  const ids = views.map(view => view.id);
   const first = ids[0];
-  /** @type {Map<string, { button: HTMLButtonElement, panel: HTMLElement }>} */
+  /** @type {Map<string, { link: HTMLAnchorElement, panel: HTMLElement }>} */
   const parts = new Map();
   const select = (/** @type {string} */ id) => {
-    for (const [key, { button, panel }] of parts) {
+    for (const [key, { link, panel }] of parts) {
       const selected = key === id;
-      button.setAttribute("aria-selected", String(selected));
-      button.tabIndex = selected ? 0 : -1;
+      if (selected) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
       panel.hidden = !selected;
     }
+    closeMenu();
   };
   const choose = (/** @type {string} */ id) => {
     select(id);
     if (location.hash !== `${PREFIX}${id}`) location.hash = `${PREFIX}${id}`;
   };
-  for (const tab of tabs) {
-    const button = h(
-      "button",
+  for (const view of views) {
+    const link = h(
+      "a",
       {
-        type: "button",
-        role: "tab",
-        id: `tab-${tab.id}`,
-        class: "tab",
-        "aria-controls": `panel-${tab.id}`,
-        onclick: () => choose(tab.id),
-        onkeydown: (/** @type {KeyboardEvent} */ event) => {
-          const next = tabAfterKey(ids, tab.id, event.key);
-          if (next === null) return;
+        id: `nav-${view.id}`,
+        class: "cs-nav-item",
+        href: `${PREFIX}${view.id}`,
+        onclick: (/** @type {MouseEvent} */ event) => {
           event.preventDefault();
-          choose(next);
-          parts.get(next)?.button.focus();
+          choose(view.id);
         },
       },
-      tab.label,
+      h("span", { class: "cs-nav-text" }, view.label),
+      view.badge && view.badge.count > 0
+        ? h(
+            "span",
+            { class: "cs-nav-count cs-danger" },
+            String(view.badge.count),
+            h("span", { class: "visually-hidden" }, ` ${view.badge.meaning}`),
+          )
+        : null,
     );
     const panel = h(
       "div",
-      { role: "tabpanel", id: `panel-${tab.id}`, class: "panel", "aria-labelledby": button.id },
-      ...tab.content,
+      { id: `panel-${view.id}`, class: "panel" },
+      h("div", { class: "cs-page-header" }, h("h1", { class: "cs-title" }, view.label)),
+      ...view.content,
     );
-    parts.set(tab.id, { button, panel });
+    parts.set(view.id, { link, panel });
   }
   select(tabFromHash(location.hash, ids, first));
   listening?.abort();
@@ -88,8 +78,6 @@ export function renderTabs(tabs) {
     signal: listening.signal,
   });
   const all = [...parts.values()];
-  return [
-    h("div", { role: "tablist", class: "tabs", "aria-label": "Guardian" }, ...all.map(part => part.button)),
-    ...all.map(part => part.panel),
-  ];
+  nav.replaceChildren(...all.map(part => part.link));
+  return all.map(part => part.panel);
 }

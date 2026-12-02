@@ -5,7 +5,7 @@ import { api, mockPage, openTab, RECORDS } from "./fixtures.js";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PAGES = ["/"];
-const TABS = ["overview", "repositories", "exceptions", "tokens", "settings", "audit"];
+const TABS = ["overview", "events", "repositories", "exceptions", "tokens", "settings", "audit"];
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 async function violations() {
@@ -59,6 +59,17 @@ for (const colorScheme of ["light", "dark"]) {
         await row.$("button=Accept this record").waitForClickable();
         await row.$("button=Accept this record").click();
         await expect(row.$(".record-detail")).toHaveText(expect.stringContaining("Accept this record for engage?"));
+        expect(await violations()).toEqual([]);
+        await browser.mockRestoreAll();
+      });
+
+      it("the open menu has no WCAG 2.2 AA violations", async function () {
+        if (!browser.isBidi || Number(w) >= 768) this.skip();
+        await mockPage();
+        await browser.url("/");
+        await $("#results").waitForExist();
+        await $(".cs-menu").click();
+        await $("#nav-audit").waitForDisplayed();
         expect(await violations()).toEqual([]);
         await browser.mockRestoreAll();
       });

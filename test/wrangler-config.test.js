@@ -23,3 +23,16 @@ test("only production has cron triggers: the five-minute tick and the daily run"
     if (name !== "production") expect(env.triggers, name).toBeUndefined();
   }
 });
+
+test("production links to Engage's admin and Coraxia on their own hosts", () => {
+  expect(config.env.production.vars.ENGAGE_ADMIN_URL).toBe("https://engage.oneloneraven.com");
+  expect(new URL(config.env.production.vars.CORAXIA_URL).origin).toBe("https://coraxia.oneloneraven.com");
+});
+
+test("development and e2e link to the other tools on the local loopback", () => {
+  for (const env of [config, config.env.e2e]) {
+    for (const name of ["ENGAGE_ADMIN_URL", "CORAXIA_URL"]) {
+      expect(new URL(env.vars[name]).hostname, name).toBe("127.0.0.1");
+    }
+  }
+});

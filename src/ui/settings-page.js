@@ -683,11 +683,8 @@ export function renderSettings(root, page) {
   root.replaceChildren(
     ...renderTabs([
       { id: "overview", label: "Overview", content: [resultsSection(page), eventsSection(page)] },
-      {
-        id: "repositories",
-        label: "Repositories and exceptions",
-        content: [repositoriesSection(page), exceptionsSection(page)],
-      },
+      { id: "repositories", label: "Repositories", content: [repositoriesSection(page)] },
+      { id: "exceptions", label: "Exceptions", content: [exceptionsSection(page)] },
       { id: "tokens", label: "Tokens", content: [tokensSection(page)] },
       {
         id: "settings",

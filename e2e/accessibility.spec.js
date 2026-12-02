@@ -5,7 +5,7 @@ import { api, mockPage, openTab, RECORDS } from "./fixtures.js";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PAGES = ["/"];
-const TABS = ["overview", "repositories", "tokens", "settings", "audit"];
+const TABS = ["overview", "repositories", "exceptions", "tokens", "settings", "audit"];
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 async function violations() {

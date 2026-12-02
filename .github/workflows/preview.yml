@@ -118,7 +118,16 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: pnpm exec wrangler preview delete --env preview --name "pr-$PR_NUMBER" --skip-confirmation
+        run: |
+          set -uo pipefail
+          if OUTPUT=$(pnpm exec wrangler preview delete --env preview --name "pr-$PR_NUMBER" --skip-confirmation 2>&1); then
+            echo "$OUTPUT"
+          elif grep -q "code: 10025" <<< "$OUTPUT"; then
+            echo "pr-$PR_NUMBER doesn't exist, nothing to delete."
+          else
+            echo "$OUTPUT"
+            exit 1
+          fi
       - name: Delete the Preview database
         if: always()
         env:

@@ -318,6 +318,7 @@ describe("admin page", () => {
     await row.$("button=Show changes").click();
     await expect(row.$(".record-detail")).toHaveText(expect.stringContaining("Modules: +js-toolchain −web-app"));
     await expect(row.$(".record-detail")).toHaveText(expect.stringContaining("Flags: beta: false → true"));
+    await expect(row.$(".record-detail")).toHaveText(expect.stringContaining("Skipped steps: +production −old"));
     const put = await browser.mock(api("/api/repositories/engage/record"), { method: "put" });
     await put.respond({ ok: true }, { statusCode: 200 });
     await row.$("button=Accept this record").click();

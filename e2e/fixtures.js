@@ -99,8 +99,13 @@ export const EVENTS = [
 ];
 
 export const RECORDS = {
-  accepted: { sha: "a".repeat(40), modules: ["core", "web-app"], flags: { beta: false } },
-  live: { sha: "b".repeat(40), modules: ["core", "js-toolchain"], flags: { beta: true } },
+  accepted: { sha: "a".repeat(40), modules: ["core", "web-app"], flags: { beta: false }, skipped: { old: "x" } },
+  live: {
+    sha: "b".repeat(40),
+    modules: ["core", "js-toolchain"],
+    flags: { beta: true },
+    skipped: { production: "later" },
+  },
 };
 
 export const browserName = () => String(browser.capabilities.browserName);

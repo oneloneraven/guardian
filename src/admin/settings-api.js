@@ -395,7 +395,7 @@ export async function postStandard({ env, email, fetchImpl }, body) {
  * @param {import("../checks/expected.js").AcceptedRecord} record
  * @param {string} sha
  */
-const shown = (record, sha) => ({ sha, modules: record.modules, flags: record.flags });
+const shown = (record, sha) => ({ sha, modules: record.modules, flags: record.flags, skipped: record.skipped });
 
 /**
  * @param {Context} context

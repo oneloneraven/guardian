@@ -64,10 +64,31 @@ function ownWorker({ token }, script) {
   return Boolean(repository) && (name === repository || name.startsWith(`${repository}-`));
 }
 
+/** Cloudflare logs every token change twice; the tokens entry beside these is the one that decides. */
+const TOKEN_ECHOES = new Set(["tokencreate", "tokenrevoke"]);
+
+/** @param {Context} context @returns {Classification} */
+function accountSettings(context) {
+  const { entry } = context;
+  if (TOKEN_ECHOES.has(squash(entry.description)) && entry.actionResult.toLowerCase() !== "failure") {
+    return record(context, `account setting ${code(entry.resourceType)} (${entry.description})`);
+  }
+  return alert(context, `account setting ${code(entry.resourceType)}`);
+}
+
 /** @param {Context} context @returns {Classification} */
 function worker(context) {
   const { entry, token, key } = context;
   const script = entry.resourceId;
+  // An upload is authorised by its session, so it has no actor; nothing serves it until an audited deployment does.
+  if (
+    key === "workersassetsupload" &&
+    !entry.actorType &&
+    !entry.tokenId &&
+    entry.actionResult.toLowerCase() !== "failure"
+  ) {
+    return { level: "record", text: `${code(context.actor)} uploaded assets for a Worker deployment` };
+  }
   if (key.includes("route")) {
     return token?.repository && entry.actionResult.toLowerCase() !== "failure"
       ? record(context, `Worker route ${code(script)}`)
@@ -135,7 +156,15 @@ export const ROWS = [
   {
     name: "account-settings",
     matches: key => key.includes("accountsetting") || key.startsWith("account"),
-    decide: context => alert(context, `account setting ${code(context.entry.resourceType)}`),
+    decide: accountSettings,
+  },
+  {
+    name: "analytics-engine",
+    matches: key => key.startsWith("analyticsengine"),
+    decide: context =>
+      context.key === "analyticsenginesql" && context.entry.actionResult.toLowerCase() !== "failure"
+        ? record(context, "an Analytics Engine SQL query")
+        : alert(context, `Analytics Engine ${context.entry.resourceType} ${code(context.entry.resourceId)}`),
   },
   { name: "d1", matches: key => key.includes("d1"), decide: d1 },
   { name: "kv", matches: key => key.includes("kv"), decide: storage("KV namespace") },

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach, expect, test } from "vitest";
-import { deliverPending, pruneAlerts, raise } from "../src/alerts/outbox.js";
+import { deliverPending, pruneAlerts, raise, reportAlerting } from "../src/alerts/outbox.js";
 
 const base = { DB: env.DB, DISCORD_WEBHOOK_URL: "https://discord.example.test/api/webhooks/1/t" };
 
@@ -52,7 +52,9 @@ const rows = async () => (await env.DB.prepare("SELECT kind, reason, notified FR
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["alerts", "settings", "results", "repositories"].map(table => env.DB.prepare(`DELETE FROM ${table}`)),
+    ["alerts", "settings", "settings_audit", "results", "repositories"].map(table =>
+      env.DB.prepare(`DELETE FROM ${table}`),
+    ),
   );
 });
 
@@ -214,4 +216,40 @@ test("a backlog of Cloudflare alerts raised while alerts were off isn't posted w
     { subject: "cf:old", notified: 1 },
     { subject: "cf:new", notified: 1 },
   ]);
+});
+
+test("no alert raised while alerts were off is posted when they're switched on, whatever its kind", async () => {
+  const { posted, fetchImpl } = discord();
+  await setSwitch("off");
+  await setResult("engage", "deploy-keys", "pass", "");
+  await setResult("guardian", "deploy-keys", "fail", "Deploy key `b` added");
+  await raise(base, resolvedAlert);
+  await raise(base, {
+    ...failAlert("Deploy key `b` added"),
+    target: "guardian",
+    text: "guardian: Deploy keys failed: Deploy key `b` added.",
+  });
+  await env.DB.prepare("UPDATE alerts SET posted_at = '2026-11-28T10:00:00.000Z'").run();
+  await env.DB.prepare(
+    "INSERT INTO settings_audit (actor, key, from_value, to_value, changed_at, notified) VALUES ('the owner', 'check-alerts', 'false', 'true', '2026-11-28T11:00:00.000Z', 1)",
+  ).run();
+  await setSwitch("on");
+  await setResult("engage", "deploy-keys", "fail", "Deploy key `c` added");
+  await raise(base, failAlert("Deploy key `c` added"));
+  await env.DB.prepare(
+    "UPDATE alerts SET posted_at = '2026-11-28T11:30:00.000Z' WHERE notified = 0 AND posted_at > '2026-11-28T11:00:00.000Z'",
+  ).run();
+  expect(await deliverPending(base, fetchImpl)).toBe(1);
+  expect(posted).toEqual(["engage: Deploy keys failed: Deploy key `c` added."]);
+  expect((await rows()).every(row => row.notified === 1)).toBe(true);
+});
+
+test("Guardian reports its own check alerts as failing while they're off, and passing once they're on", async () => {
+  const off = await reportAlerting(base, "2026-12-06T12:00:00.000Z");
+  expect(off).toMatchObject({ target: "guardian", check: "check-alerts", previous: null, status: "fail" });
+  expect(off.reason).toBe("Check alerts are off, so nothing posts to Discord. Turn them on in Guardian's settings");
+  await setSwitch("off");
+  expect((await reportAlerting(base, "2026-12-06T12:15:00.000Z")).status).toBe("fail");
+  await setSwitch("on");
+  expect(await reportAlerting(base, "2026-12-06T12:30:00.000Z")).toMatchObject({ previous: "fail", status: "pass" });
 });

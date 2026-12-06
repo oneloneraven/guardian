@@ -38,6 +38,7 @@ function fakes(overrides = {}) {
       pruneEvents: async () => void calls.push("pruneEvents"),
       pruneAlerts: async () => void calls.push("pruneAlerts"),
       deliverPending: async () => void calls.push("deliver"),
+      reportAlerting: async () => undefined,
       ...overrides,
     },
   };
@@ -264,4 +265,20 @@ test("the mint checks run once mints are configured and not before", async () =>
     await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, deps);
   }
   expect(ran).toEqual([{ mintsRead: true }]);
+});
+
+test("each sweep reports whether check alerts are on, and raises its change", async () => {
+  const alerting = { target: "guardian", check: "check-alerts", previous: null, status: "fail" };
+  const { calls, raised, deps } = fakes({
+    reportAlerting: async () => {
+      calls.push("alerting");
+      return alerting;
+    },
+  });
+  await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(15) }, ctx, deps);
+  expect(calls).toContain("alerting");
+  expect(raised).toContainEqual(alerting);
+  const quiet = fakes({ reportAlerting: async () => void quiet.calls.push("alerting") });
+  await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, quiet.deps);
+  expect(quiet.calls).not.toContain("alerting");
 });

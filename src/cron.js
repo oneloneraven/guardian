@@ -1,4 +1,4 @@
-import { deliverPending, pruneAlerts } from "./alerts/outbox.js";
+import { deliverPending, pruneAlerts, reportAlerting } from "./alerts/outbox.js";
 import { raiseFor } from "./alerts/raise-for.js";
 import { sweep } from "./checks/run.js";
 import { watchAudit } from "./cloudflare/watch.js";
@@ -20,6 +20,7 @@ import { retryUnnotified } from "./settings/store.js";
  *   pruneEvents: typeof pruneEvents,
  *   pruneAlerts: typeof pruneAlerts,
  *   deliverPending: typeof deliverPending,
+ *   reportAlerting: typeof reportAlerting,
  *   pingHeartbeat: typeof pingHeartbeat,
  * }} Deps
  */
@@ -39,6 +40,7 @@ const REAL = {
   pruneEvents,
   pruneAlerts,
   deliverPending,
+  reportAlerting,
   pingHeartbeat,
 };
 
@@ -79,6 +81,8 @@ export async function runScheduled(env, { cron, scheduledTime }, _ctx, overrides
   if (sweeping) {
     const outcome = await attempt("Sweep", () => deps.sweep(env, daily ? "daily" : "sweep"));
     if (outcome) await attempt("Raising alerts", () => deps.raiseFor(env, outcome.transitions));
+    const alerting = await attempt("Reporting check alerts", () => deps.reportAlerting(env, now.toISOString()));
+    if (alerting) await attempt("Raising alerts", () => deps.raiseFor(env, [alerting]));
   }
   if (daily) {
     await attempt("Pruning events", () => deps.pruneEvents(env, now));

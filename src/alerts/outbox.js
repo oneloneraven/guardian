@@ -1,3 +1,4 @@
+import { saveResult } from "../results/store.js";
 import { postDiscord } from "./discord.js";
 
 /**
@@ -40,6 +41,24 @@ export async function raise(env, { kind, target, subject, text }) {
 async function alertsOn(env) {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'check-alerts'").first();
   return row?.value === JSON.stringify("on");
+}
+
+/**
+ * Guardian's own result for whether check alerts are on, so alerting that's off shows wherever failures show.
+ * @param {OutboxEnv} env
+ * @param {string} at
+ * @returns {Promise<import("../results/store.js").Transition>}
+ */
+export async function reportAlerting(env, at) {
+  const on = await alertsOn(env);
+  const result = on
+    ? { status: /** @type {const} */ ("pass"), reason: "", link: null }
+    : {
+        status: /** @type {const} */ ("fail"),
+        reason: "Check alerts are off, so nothing posts to Discord. Turn them on in Guardian's settings",
+        link: null,
+      };
+  return saveResult(env, { target: "guardian", check: "check-alerts", result, by: "sweep", at });
 }
 
 /**
@@ -105,7 +124,9 @@ export async function deliverPending(env, fetchImpl) {
   for (const row of rows) {
     const key = `${row.target}\u0000${row.subject}`;
     const holds = await stillHolds(env, row);
-    if (row.kind === "cloudflare" && since && row.postedAt < since) {
+    if (since && row.postedAt < since) {
+      // Raised while alerts were off: it's still on the admin page, but announcing it now would be stale.
+      if (row.kind === "fail") unannounced.add(key);
       await settle(env, [row.id], true);
     } else if (row.kind === "resolved" && unannounced.delete(key)) {
       await settle(env, [row.id], true);

@@ -214,9 +214,53 @@ test("a failure on an alerting row says it tried to", () => {
 test("a tokens product alerts as an API token, even with no resource type", () => {
   const result = run({ product: "tokens", resourceType: "", actionType: "create", description: "Create Token" });
   expect(result).toEqual({ level: "alert", text: "`a dashboard user` created API token `res-1`" });
-  expect(
-    run({ product: "account", resourceType: "settings", actionType: "create", description: "TOKEN_CREATE" }).level,
-  ).toBe("alert");
+});
+
+test("Cloudflare's own token entries on account settings are routine, because the tokens entry beside them decides", () => {
+  const echo = { product: "account", resourceType: "settings" };
+  expect(run({ ...echo, actionType: "create", description: "TOKEN_CREATE" })).toEqual({
+    level: "record",
+    text: "`a dashboard user` created account setting `settings` (TOKEN_CREATE)",
+  });
+  expect(run({ ...echo, actionType: "update", description: "TOKEN_REVOKE" }).level).toBe("record");
+  expect(run({ ...echo, actionType: "update", description: "TOKEN_REVOKE", actionResult: "failure" }).level).toBe(
+    "alert",
+  );
+  expect(run({ ...echo, actionType: "update", description: "A change" }).level).toBe("alert");
+  expect(run({ product: "tokens", resourceType: "", actionType: "create", description: "Create Token" }).level).toBe(
+    "alert",
+  );
+});
+
+test("a Worker assets upload with no actor is routine, because only a deployment serves what it uploads", () => {
+  const upload = {
+    product: "workers",
+    resourceType: "assets.upload",
+    resourceId: "",
+    actorType: "",
+    actionType: "create",
+  };
+  expect(run({ ...upload, description: "Upload Worker Assets" })).toEqual({
+    level: "record",
+    text: "`an unknown actor` uploaded assets for a Worker deployment",
+  });
+  expect(run({ ...upload, actionResult: "failure" }).level).toBe("alert");
+  expect(run({ ...upload, actorType: "user" }).level).toBe("alert");
+  expect(run({ ...upload, tokenId: "t-infra" }).level).toBe("alert");
+});
+
+test("an Analytics Engine SQL query is routine, and a failed one alerts", () => {
+  const query = {
+    product: "analytics_engine",
+    resourceType: "sql",
+    actionType: "create",
+    description: "Execute an Analytics Engine SQL query via request body",
+    tokenId: "t-deploy",
+    resourceId: "",
+  };
+  expect(run(query).level).toBe("record");
+  expect(run({ ...query, actionResult: "failure" }).level).toBe("alert");
+  expect(run({ ...query, resourceType: "dataset", actionType: "delete" }).level).toBe("alert");
 });
 
 test("D1 queries are routine whatever the actor, however they are logged", () => {

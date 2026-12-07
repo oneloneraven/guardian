@@ -315,3 +315,26 @@ test("other D1 database changes by a mint still alert", () => {
   expect(run({ ...database, tokenId: "m-engage-preview", actionType: "update" }).level).toBe("alert");
   expect(run({ ...database, tokenId: "t-unknown" }).level).toBe("alert");
 });
+
+test("Workers Observability queries are recorded, not taken for Worker deploys", () => {
+  const read = { product: "workers observability", actionType: "create", resourceId: "" };
+  for (const resourceType of ["telemetry.query", "telemetry.values", "telemetry.keys"]) {
+    expect(run({ ...read, resourceType, description: "Run a query" })).toEqual({
+      level: "record",
+      text: "`a dashboard user` ran a Workers Observability query",
+    });
+  }
+  expect(run({ ...read, resourceType: "queries", resourceId: "q-1" })).toEqual({
+    level: "record",
+    text: "`a dashboard user` created Workers Observability saved query `q-1`",
+  });
+});
+
+test("other Workers Observability changes, and failures, still alert as what they are", () => {
+  const observability = { product: "workers observability", actionType: "create", resourceId: "logs-out" };
+  expect(run({ ...observability, resourceType: "destinations" })).toEqual({
+    level: "alert",
+    text: "`a dashboard user` created Workers Observability destinations `logs-out`",
+  });
+  expect(run({ ...observability, resourceType: "telemetry.query", actionResult: "failure" }).level).toBe("alert");
+});

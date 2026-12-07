@@ -128,6 +128,18 @@ function d1(context) {
 }
 
 /** @param {Context} context @returns {Classification} */
+function observability(context) {
+  const { entry, key } = context;
+  if (entry.actionResult.toLowerCase() !== "failure") {
+    // Cloudflare audits every read as a create.
+    if (key.includes("telemetry"))
+      return { level: "record", text: `${code(context.actor)} ran a Workers Observability query` };
+    if (key.endsWith("queries")) return record(context, `Workers Observability saved query ${code(entry.resourceId)}`);
+  }
+  return alert(context, `Workers Observability ${entry.resourceType} ${code(entry.resourceId)}`);
+}
+
+/** @param {Context} context @returns {Classification} */
 function dns({ entry, token, actor }) {
   const routine = token && squash(token.purpose).includes("infra") && entry.actionResult.toLowerCase() !== "failure";
   const text = `${code(actor)} ${past(entry.actionType)} DNS ${entry.resourceType} ${code(entry.resourceId)}`;
@@ -177,6 +189,7 @@ export const ROWS = [
         ? record(context, "an Analytics Engine SQL query")
         : alert(context, `Analytics Engine ${context.entry.resourceType} ${code(context.entry.resourceId)}`),
   },
+  { name: "workers-observability", matches: key => key.startsWith("workersobservability"), decide: observability },
   { name: "d1", matches: key => key.includes("d1"), decide: d1 },
   { name: "kv", matches: key => key.includes("kv"), decide: storage("KV namespace") },
   { name: "r2", matches: key => key.includes("r2"), decide: storage("R2 bucket") },

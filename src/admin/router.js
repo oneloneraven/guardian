@@ -1,3 +1,4 @@
+import { log } from "../lib/log.js";
 import { describeActor } from "../settings/store.js";
 import {
   deleteException,
@@ -51,6 +52,20 @@ const ROUTES = [
   { pattern: /^\/api\/standard$/, methods: { POST: postStandard } },
 ];
 
+/**
+ * The route template a path matches, for logs and metrics: never the path itself.
+ * @param {string} pathname
+ */
+export function adminRouteTemplate(pathname) {
+  if (!pathname.startsWith("/api/")) return "admin page";
+  const route = ROUTES.find(({ pattern }) => pattern.test(pathname));
+  if (!route) return "admin other";
+  return `admin ${route.pattern.source
+    .slice(1, -1)
+    .replaceAll(/\([^)]*\)/g, ":param")
+    .replaceAll("\\/", "/")}`;
+}
+
 /** @param {string} segment */
 function decode(segment) {
   try {
@@ -103,7 +118,7 @@ export async function routeAdmin(request, env, identity, fetchImpl, options = {}
       return await handler({ env, email: identity.email, fetchImpl, ...options }, body, decode(match[1] ?? ""));
     } catch (error) {
       if (error instanceof Invalid) return json(400, { error: error.message });
-      console.error("Admin API failed", request.method, pathname, error instanceof Error ? error.message : error);
+      log(env, "error", "admin.failed", { error });
       return json(500, { error: "Something went wrong" });
     }
   }

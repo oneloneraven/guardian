@@ -13,6 +13,7 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "guardian_requests" }],
   "vars": {
     "APP_ENV": "development",
     "CORAXIA_URL": "http://127.0.0.1:4175",
@@ -28,6 +29,7 @@
   ],
   "env": {
     "production": {
+      "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "guardian_requests" }],
       "vars": {
         "APP_ENV": "production",
         "ACCESS_TEAM_DOMAIN": "ravendarque.cloudflareaccess.com",
@@ -72,6 +74,7 @@
       ]
     },
     "preview": {
+      "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "guardian_requests" }],
       "vars": {
         "APP_ENV": "preview"
       },
@@ -91,6 +94,7 @@
       "workers_dev": true,
       "preview_urls": true,
       "previews": {
+        "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "guardian_requests" }],
         "vars": {
           "APP_ENV": "preview"
         },
@@ -105,6 +109,7 @@
       }
     },
     "e2e": {
+      "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "guardian_requests" }],
       "vars": {
         "APP_ENV": "e2e",
         "ADMIN_ACCESS_CHECK": "off",

@@ -106,7 +106,7 @@ test("a missing webhook secret answers 401 and logs it", async () => {
     context(),
   );
   expect(response.status).toBe(401);
-  expect(log).toHaveBeenCalledWith("GitHub webhook secret isn't set");
+  expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({ event: "webhook.secret.missing", level: "error" });
 });
 
 test("only POST is served", async () => {

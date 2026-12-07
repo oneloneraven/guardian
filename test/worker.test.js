@@ -1,7 +1,9 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import worker from "../src/worker.js";
 
 const env = { APP_ENV: "test", RELEASE_VERSION: "v1.2.3", ASSETS: { fetch: async () => new Response("asset") } };
+afterEach(() => vi.restoreAllMocks());
+
 const admin = { ...env, APP_ENV: "e2e", ADMIN_ACCESS_CHECK: "off", ADMIN_HOST: "admin.example.test" };
 
 test("health reports the environment and release", async () => {
@@ -83,4 +85,19 @@ test("the admin page and its assets carry a self-only content security policy", 
   }
   expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+});
+
+test("each request is logged and measured by its route template, never its path", async () => {
+  const logged = vi.spyOn(console, "log").mockImplementation(() => {});
+  const REQUESTS = { writeDataPoint: vi.fn() };
+  await worker.fetch(new Request("https://example.test/api/health"), { ...env, REQUESTS });
+  await worker.fetch(new Request("https://admin.example.test/"), { ...admin, REQUESTS });
+  await worker.fetch(new Request("https://example.test/v1/results/oneloneraven-secret-repo"), { ...env, REQUESTS });
+  await worker.fetch(new Request("https://example.test/somewhere/else"), { ...env, REQUESTS });
+  const routes = ["/api/health", "admin page", "/v1/results/:param", "other"];
+  const lines = logged.mock.calls.map(([line]) => JSON.parse(line));
+  expect(lines.map(line => line.route)).toEqual(routes);
+  const points = REQUESTS.writeDataPoint.mock.calls.map(([point]) => point);
+  expect(points.map(point => point.blobs[0])).toEqual(routes);
+  expect(JSON.stringify([lines, points])).not.toMatch(/secret-repo|somewhere/);
 });

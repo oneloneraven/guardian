@@ -1,3 +1,4 @@
+import { log } from "../lib/log.js";
 import { deliverPending } from "../alerts/outbox.js";
 import { raiseFor } from "../alerts/raise-for.js";
 import { parseRecord } from "../checks/expected.js";
@@ -536,7 +537,7 @@ export async function putRecord(context, name, body) {
       await raiseFor(env, await checkRepository(env, /** @type {Reader} */ (read), name, "event"));
       await deliverPending(env, fetchImpl);
     } catch (error) {
-      console.error("Re-check after accepting a record failed", error instanceof Error ? error.message : error);
+      log(env, "error", "record.recheck.failed", { error });
     }
   })();
   if (waitUntil) waitUntil(recheck);

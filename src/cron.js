@@ -1,3 +1,4 @@
+import { log } from "./lib/log.js";
 import { deliverPending, pruneAlerts, reportAlerting } from "./alerts/outbox.js";
 import { raiseFor } from "./alerts/raise-for.js";
 import { sweep } from "./checks/run.js";
@@ -46,15 +47,16 @@ const REAL = {
 
 /**
  * @template T
+ * @param {import("./lib/log.js").LogEnv} env
  * @param {string} step
  * @param {() => Promise<T>} run
  * @returns {Promise<T | undefined>}
  */
-async function attempt(step, run) {
+async function attempt(env, step, run) {
   try {
     return await run();
   } catch (error) {
-    console.error(`${step} failed`, error instanceof Error ? error.message : error);
+    log(env, "error", `cron.${step}.failed`, { error });
     return undefined;
   }
 }
@@ -72,22 +74,22 @@ export async function runScheduled(env, { cron, scheduledTime }, _ctx, overrides
   const daily = cron === DAILY;
   const sweeping = daily || (cron === EVERY_FIVE_MINUTES && SWEEP_MINUTES.has(now.getUTCMinutes()));
 
-  await attempt("Retrying settings announcements", () => deps.retryUnnotified(env));
-  const mints = await attempt("Reading Coraxia's mints", () => deps.watchMints(env, now));
+  await attempt(env, "settings_retry", () => deps.retryUnnotified(env));
+  const mints = await attempt(env, "mints_read", () => deps.watchMints(env, now));
   const mintsRead = mints?.status === "pass" && mints.complete === true;
   const mintsConfigured = mints?.reason !== "not-configured";
-  await attempt("Reading the Cloudflare audit log", () => deps.watchAudit(env, now, {}, mintsRead, mintsConfigured));
-  if (mintsConfigured) await attempt("Checking Coraxia's mints", () => deps.runMintChecks(env, now, { mintsRead }));
+  await attempt(env, "audit_read", () => deps.watchAudit(env, now, {}, mintsRead, mintsConfigured));
+  if (mintsConfigured) await attempt(env, "mint_checks", () => deps.runMintChecks(env, now, { mintsRead }));
   if (sweeping) {
-    const outcome = await attempt("Sweep", () => deps.sweep(env, daily ? "daily" : "sweep"));
-    if (outcome) await attempt("Raising alerts", () => deps.raiseFor(env, outcome.transitions));
-    const alerting = await attempt("Reporting check alerts", () => deps.reportAlerting(env, now.toISOString()));
-    if (alerting) await attempt("Raising alerts", () => deps.raiseFor(env, [alerting]));
+    const outcome = await attempt(env, "sweep", () => deps.sweep(env, daily ? "daily" : "sweep"));
+    if (outcome) await attempt(env, "alerts_raise", () => deps.raiseFor(env, outcome.transitions));
+    const alerting = await attempt(env, "alerting_report", () => deps.reportAlerting(env, now.toISOString()));
+    if (alerting) await attempt(env, "alerts_raise", () => deps.raiseFor(env, [alerting]));
   }
   if (daily) {
-    await attempt("Pruning events", () => deps.pruneEvents(env, now));
-    await attempt("Pruning alerts", () => deps.pruneAlerts(env, now));
+    await attempt(env, "events_prune", () => deps.pruneEvents(env, now));
+    await attempt(env, "alerts_prune", () => deps.pruneAlerts(env, now));
   }
-  await attempt("Delivering alerts", () => deps.deliverPending(env));
-  await attempt("Pinging the heartbeat", () => deps.pingHeartbeat(env));
+  await attempt(env, "alerts_deliver", () => deps.deliverPending(env));
+  await attempt(env, "heartbeat", () => deps.pingHeartbeat(env));
 }

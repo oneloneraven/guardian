@@ -92,6 +92,13 @@ test("every run retries unnotified settings changes", async () => {
   }
 });
 
+/** @param {import("vitest").MockInstance} spy */
+const errorLines = spy =>
+  spy.mock.calls.map(([line]) => {
+    const parsed = JSON.parse(line);
+    return { event: parsed.event, name: parsed.error?.name };
+  });
+
 test("a sweep that throws still delivers pending alerts", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { calls, deps } = fakes({
@@ -102,7 +109,8 @@ test("a sweep that throws still delivers pending alerts", async () => {
   });
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(15) }, ctx, deps);
   expect(calls).toEqual(["retry", "mints", "audit", "sweep:sweep", "deliver", "ping"]);
-  expect(log).toHaveBeenCalledWith("Sweep failed", "boom");
+  expect(errorLines(log)).toEqual([{ event: "cron.sweep.failed", name: "Error" }]);
+  expect(JSON.stringify(log.mock.calls)).not.toContain("boom");
 });
 
 test("a failing step doesn't stop the daily steps after it", async () => {
@@ -162,7 +170,7 @@ test("the audit-log step's failure doesn't stop the sweep or delivery", async ()
   });
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(15) }, ctx, deps);
   expect(calls).toEqual(["retry", "mints", "sweep:sweep", "raise", "deliver", "ping"]);
-  expect(log).toHaveBeenCalledWith("Reading the Cloudflare audit log failed", "cloudflare down");
+  expect(errorLines(log)).toEqual([{ event: "cron.audit_read.failed", name: "Error" }]);
 });
 
 test("the heartbeat is pinged at the end of every run, even when every other step throws", async () => {
@@ -191,7 +199,7 @@ test("a throwing heartbeat doesn't fail the run", async () => {
     },
   });
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, deps);
-  expect(log).toHaveBeenCalledWith("Pinging the heartbeat failed", "better stack");
+  expect(errorLines(log)).toEqual([{ event: "cron.heartbeat.failed", name: "Error" }]);
 });
 
 test("the mints are read before the audit log on every run, and a failed read doesn't stop the rest", async () => {

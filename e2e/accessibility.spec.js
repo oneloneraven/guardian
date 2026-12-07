@@ -24,14 +24,8 @@ const WIDTHS = [
 
 for (const colorScheme of ["light", "dark"]) {
   for (const [width, w, height] of WIDTHS) {
-    describe(`${colorScheme} theme at ${width} width @safari`, () => {
-      before(async function () {
-        if (!browser.isBidi) {
-          // Safari speaks classic WebDriver only, which can't emulate a colour scheme or set the viewport.
-          if (colorScheme === "dark") this.skip();
-          await browser.setWindowSize(Number(w), Number(height));
-          return;
-        }
+    describe(`${colorScheme} theme at ${width} width`, () => {
+      before(async () => {
         await browser.setViewport({ width: Number(w), height: Number(height) });
         await browser.emulate("colorScheme", colorScheme);
       });
@@ -44,9 +38,7 @@ for (const colorScheme of ["light", "dark"]) {
         });
       }
 
-      it("/ with results, events and a record to accept has no WCAG 2.2 AA violations", async function () {
-        // Safari's classic WebDriver can't mock requests, so this fixture-driven pass runs in Chrome and Firefox only.
-        if (!browser.isBidi) this.skip();
+      it("/ with results, events and a record to accept has no WCAG 2.2 AA violations", async () => {
         await mockPage();
         const record = await browser.mock(api("/api/repositories/engage/record"), { method: "get" });
         await record.respond(RECORDS, { statusCode: 200, headers: { "Content-Type": "application/json" } });
@@ -63,8 +55,7 @@ for (const colorScheme of ["light", "dark"]) {
         await browser.mockRestoreAll();
       });
 
-      it("a record waiting for you, and a result whose fix is in Guardian, have no WCAG 2.2 AA violations", async function () {
-        if (!browser.isBidi) this.skip();
+      it("a record waiting for you, and a result whose fix is in Guardian, have no WCAG 2.2 AA violations", async () => {
         await mockPage({ results: WAITING });
         const record = await browser.mock(api("/api/repositories/engage/record"), { method: "get" });
         await record.respond(RECORDS, { statusCode: 200, headers: { "Content-Type": "application/json" } });
@@ -79,8 +70,7 @@ for (const colorScheme of ["light", "dark"]) {
         await browser.mockRestoreAll();
       });
 
-      it("a wide results grid with a failing result selected has no WCAG 2.2 AA violations", async function () {
-        if (!browser.isBidi) this.skip();
+      it("a wide results grid with a failing result selected has no WCAG 2.2 AA violations", async () => {
         await mockPage({ results: wideResults() });
         await browser.url("/");
         await $("#results").waitForExist();
@@ -90,7 +80,7 @@ for (const colorScheme of ["light", "dark"]) {
       });
 
       it("the open menu has no WCAG 2.2 AA violations", async function () {
-        if (!browser.isBidi || Number(w) >= 768) this.skip();
+        if (Number(w) >= 768) this.skip();
         await mockPage();
         await browser.url("/");
         await $("#results").waitForExist();
@@ -100,8 +90,7 @@ for (const colorScheme of ["light", "dark"]) {
         await browser.mockRestoreAll();
       });
 
-      it("every tab, with its dropdowns, has no WCAG 2.2 AA violations", async function () {
-        if (!browser.isBidi) this.skip();
+      it("every tab, with its dropdowns, has no WCAG 2.2 AA violations", async () => {
         await mockPage();
         await browser.url("/");
         await $("#results").waitForExist();

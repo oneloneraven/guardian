@@ -203,8 +203,7 @@ describe("admin page", () => {
     await expect($("#panel-events")).toBeDisplayed();
   });
 
-  it("collapses the nav to a menu button on a phone, without scrolling the page sideways", async function () {
-    if (!browser.isBidi) this.skip();
+  it("collapses the nav to a menu button on a phone, without scrolling the page sideways", async () => {
     await mockPage();
     await browser.setViewport({ width: 375, height: 812 });
     await browser.url("/");
@@ -224,8 +223,7 @@ describe("admin page", () => {
     await expect($(".cs-menu")).toBeFocused();
   });
 
-  it("doesn't scroll the page sideways at desktop width either", async function () {
-    if (!browser.isBidi) this.skip();
+  it("doesn't scroll the page sideways at desktop width either", async () => {
     await mockPage();
     await browser.setViewport({ width: 1280, height: 900 });
     await browser.url("/");
@@ -533,8 +531,7 @@ describe("admin page", () => {
     expect(await browser.getUrl()).toContain("#tab=exceptions");
   });
 
-  it("a 16 by 20 grid scrolls inside its panel, not the page, at desktop width", async function () {
-    if (!browser.isBidi) this.skip();
+  it("a 16 by 20 grid scrolls inside its panel, not the page, at desktop width", async () => {
     await mockPage({ results: wideResults() });
     await browser.setViewport({ width: 1280, height: 900 });
     await browser.url("/");
@@ -566,8 +563,7 @@ describe("admin page", () => {
     );
   });
 
-  it("keeps every form in a single column no wider than 640px", async function () {
-    if (!browser.isBidi) this.skip();
+  it("keeps every form in a single column no wider than 640px", async () => {
     await mockPage();
     await browser.setViewport({ width: 1280, height: 900 });
     await browser.url("/");

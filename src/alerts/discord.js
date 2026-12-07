@@ -1,5 +1,6 @@
+import { log } from "../lib/log.js";
 /**
- * @param {{ DISCORD_WEBHOOK_URL?: string }} env
+ * @param {{ DISCORD_WEBHOOK_URL?: string } & import("../lib/log.js").LogEnv} env
  * @param {string} text
  * @param {typeof fetch} [fetchImpl]
  * @param {number} [timeoutMs]
@@ -16,7 +17,7 @@ export async function postDiscord(env, text, fetchImpl = fetch, timeoutMs = 10_0
     });
     return response.ok;
   } catch (error) {
-    console.error("Discord post failed", error instanceof Error ? error.message : error);
+    log(env, "error", "discord.post.failed", { error });
     return false;
   }
 }

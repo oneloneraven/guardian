@@ -1,7 +1,8 @@
+import { log } from "../lib/log.js";
 import { postDiscord } from "../alerts/discord.js";
 
 /** @typedef {import("../lib/db.js").Database} Database */
-/** @typedef {{ DB: Database, OWNER_EMAIL?: string, DISCORD_WEBHOOK_URL?: string, ADMIN_HOST?: string }} SettingsEnv */
+/** @typedef {{ DB: Database, OWNER_EMAIL?: string, DISCORD_WEBHOOK_URL?: string, ADMIN_HOST?: string } & import("../lib/log.js").LogEnv} SettingsEnv */
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 // A post that crashes mid-flight leaves its claim behind; after this long another run may take it over.
@@ -43,7 +44,7 @@ async function settle(env, ids, posted) {
   try {
     await env.DB.batch(ids.map(id => env.DB.prepare(sql).bind(id)));
   } catch (error) {
-    console.error("Settings audit update failed", error instanceof Error ? error.message : error);
+    log(env, "error", "settings.audit_update.failed", { error });
   }
 }
 

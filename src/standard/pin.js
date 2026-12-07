@@ -1,3 +1,4 @@
+import { log } from "../lib/log.js";
 import { changeSetting } from "../settings/store.js";
 
 /** @typedef {import("../settings/store.js").SettingsEnv} SettingsEnv */
@@ -128,7 +129,7 @@ export async function pinStandard(env, { version, sha256, email }, fetchImpl = f
       fetchImpl,
     );
   } catch (error) {
-    console.error("Saving the standard failed", error instanceof Error ? error.message : error);
+    log(env, "error", "standard.save.failed", { error });
     return { ok: false, reason: "Couldn't save the standard" };
   }
   return { ok: true };

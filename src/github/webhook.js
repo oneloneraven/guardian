@@ -1,3 +1,4 @@
+import { log } from "../lib/log.js";
 import { deliverPending, raise } from "../alerts/outbox.js";
 import { rulesetAlert } from "../alerts/policy.js";
 import { raiseFor } from "../alerts/raise-for.js";
@@ -45,7 +46,7 @@ async function recheck(env, summary, event, payload, delivery, readerFor) {
     await raiseFor(env, transitions);
     await deliverPending(env);
   } catch (error) {
-    console.error("GitHub webhook re-check failed", error instanceof Error ? error.message : error);
+    log(env, "error", "webhook.recheck.failed", { error });
   }
 }
 
@@ -64,7 +65,7 @@ export async function handleGithubWebhook(request, env, ctx, { readerFor } = {})
   if (new TextEncoder().encode(body).length > MAX_BYTES) return respond(413);
 
   if (!env.GITHUB_WEBHOOK_SECRET) {
-    console.error("GitHub webhook secret isn't set");
+    log(env, "error", "webhook.secret.missing");
     return respond(401);
   }
   const expected = `sha256=${await hmacHex(env.GITHUB_WEBHOOK_SECRET, body)}`;

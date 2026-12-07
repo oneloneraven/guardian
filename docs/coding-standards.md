@@ -75,9 +75,22 @@ to fix first and a short paragraph on what's done well.
   fields.
 - Levels: `error` needs looking at, `warn` a handled failure, `info` a
   notable step that worked, `debug` for investigation only.
-- The logger passes only allowlisted fields and redacts the rest. Never log
-  a body, an email address, a password, token or cookie, or user content.
-- Identify a person by internal id only.
+- Logs go through `src/lib/log.js`. `fetch` is wrapped in
+  `withErrorBoundary`, which logs each request as one JSON line, writes its
+  request metrics (the fixed fields in `src/lib/metrics.js`) to Analytics
+  Engine, and answers an uncaught error with a reference id. Code outside a
+  request (the cron run, background re-checks) logs through
+  `log(env, level, event, fields)`.
+- The logger drops any field outside its allowlist; add one only after
+  checking it against the rules in
+  [privacy](privacy.md#operational-telemetry). A route is logged as its
+  template (`/api/tokens/:param`), never the raw path, and an error as its
+  class and stack frames, never its message. Never log a body, an email
+  address, a password, token or cookie, user content, or who a person is:
+  give them the error's reference id instead.
+- No secret in a URL. Tokens, codes and credentials travel in a request body
+  or a header, never a path or query string: the host's request logs,
+  browser history and the `Referer` header all keep URLs.
 
 ### Testing
 

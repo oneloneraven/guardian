@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach, expect, test } from "vitest";
 import { GithubUnavailable } from "../src/github/app.js";
-import { routeAdmin } from "../src/admin/router.js";
+import { adminRouteTemplate, routeAdmin } from "../src/admin/router.js";
 import real from "./fixtures/standard-v1.18.0.json?raw";
 
 const OWNER = "owner@example.test";
@@ -612,4 +612,12 @@ test("PUT /api/mint-checks-alerting is audited, and refuses a non-boolean with 4
   expect((await (await send(call("GET", "/api/settings"))).json()).mintChecksAlerting).toEqual({ enabled: true });
   expect((await send(call("PUT", "/api/mint-checks-alerting", { enabled: "yes" }), owner)).status).toBe(400);
   expect((await env.DB.prepare("SELECT key FROM settings_audit").first())?.key).toBe("mint_checks_alerting");
+});
+
+test("admin API routes are named by their pattern, never the path", () => {
+  expect(adminRouteTemplate("/api/settings")).toBe("admin /api/settings");
+  expect(adminRouteTemplate("/api/repositories/secret-repo/record")).toBe("admin /api/repositories/:param/record");
+  expect(adminRouteTemplate("/api/tokens/abc")).toBe("admin /api/tokens/:param");
+  expect(adminRouteTemplate("/api/nothing-here")).toBe("admin other");
+  expect(adminRouteTemplate("/index.html")).toBe("admin page");
 });

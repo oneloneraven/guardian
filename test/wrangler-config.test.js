@@ -36,3 +36,10 @@ test("development and e2e link to the other tools on the local loopback", () => 
     }
   }
 });
+
+test("every environment, previews included, writes request metrics to guardian_requests", () => {
+  const scopes = { ...environments, previews: config.env.preview.previews };
+  for (const [name, env] of Object.entries(scopes)) {
+    expect(env.analytics_engine_datasets, name).toEqual([{ binding: "REQUESTS", dataset: "guardian_requests" }]);
+  }
+});

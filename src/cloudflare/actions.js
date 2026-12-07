@@ -113,6 +113,17 @@ function d1(context) {
   }
   if ((key.includes("query") || description.includes("query")) && entry.actionResult.toLowerCase() !== "failure")
     return record(context, subject(context));
+  const preview = context.token?.mint?.environment === "preview" ? context.token.mint.repo : undefined;
+  const created = entry.actionType.toLowerCase() === "create";
+  if (
+    preview &&
+    key === "d1database" &&
+    (created || entry.actionType.toLowerCase() === "delete") &&
+    entry.actionResult.toLowerCase() !== "failure"
+  ) {
+    const database = created ? "a D1 database" : `D1 database ${code(entry.resourceId)}`;
+    return record(context, `${database} for the ${code(preview)} preview`);
+  }
   return alert(context, `D1 ${entry.resourceType} ${code(entry.resourceId)}`);
 }
 

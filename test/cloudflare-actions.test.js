@@ -35,6 +35,7 @@ const mints = [
   mint("oneloneraven/coraxia", "infra", "m-coraxia-infra"),
   mint("oneloneraven/coraxia", "production", "m-coraxia-production"),
   mint("oneloneraven/guardian", "infra", "m-guardian-infra"),
+  mint("oneloneraven/engage", "preview", "m-engage-preview"),
 ];
 const run = (/** @type {any} */ over) => classify(entry(over), [...mints, ...known]);
 
@@ -293,4 +294,24 @@ test("a Worker's preview, assets upload and subdomain work is routine for its ow
     expect(run({ ...shape, tokenId: "t-deploy", resourceId: "coraxia-preview" }).level, resourceType).toBe("alert");
     expect(run(shape).level, resourceType).toBe("alert");
   }
+});
+
+test("a preview mint creating or deleting its D1 database is recorded", () => {
+  const preview = { product: "d1", resourceType: "database", actorType: "account", tokenId: "m-engage-preview" };
+  expect(run({ ...preview, actionType: "create", resourceId: "" })).toEqual({
+    level: "record",
+    text: "`an account token` created a D1 database for the `oneloneraven/engage` preview",
+  });
+  expect(run({ ...preview, actionType: "delete", resourceId: "db-1" })).toEqual({
+    level: "record",
+    text: "`an account token` deleted D1 database `db-1` for the `oneloneraven/engage` preview",
+  });
+});
+
+test("other D1 database changes by a mint still alert", () => {
+  const database = { product: "d1", resourceType: "database", actionType: "delete", actorType: "account" };
+  expect(run({ ...database, tokenId: "m-engage-preview", actionResult: "failure" }).level).toBe("alert");
+  expect(run({ ...database, tokenId: "m-coraxia-production" }).level).toBe("alert");
+  expect(run({ ...database, tokenId: "m-engage-preview", actionType: "update" }).level).toBe("alert");
+  expect(run({ ...database, tokenId: "t-unknown" }).level).toBe("alert");
 });

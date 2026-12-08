@@ -233,21 +233,29 @@ test("Cloudflare's own token entries on account settings are routine, because th
   );
 });
 
-test("a Worker assets upload with no actor is routine, because only a deployment serves what it uploads", () => {
+test("a Worker assets upload by its upload session is routine, because only a deployment serves what it uploads", () => {
+  // Cloudflare records the upload's actor as the delegated service the deploy's upload session authorises.
   const upload = {
     product: "workers",
     resourceType: "assets.upload",
     resourceId: "",
-    actorType: "",
+    actorType: "delegated_service",
     actionType: "create",
   };
   expect(run({ ...upload, description: "Upload Worker Assets" })).toEqual({
     level: "record",
-    text: "`an unknown actor` uploaded assets for a Worker deployment",
+    text: "`a delegated service` uploaded assets for a Worker deployment",
   });
+  expect(run({ ...upload, actorType: "" }).level).toBe("record");
   expect(run({ ...upload, actionResult: "failure" }).level).toBe("alert");
   expect(run({ ...upload, actorType: "user" }).level).toBe("alert");
+  expect(run({ ...upload, actorType: "account" }).level).toBe("alert");
   expect(run({ ...upload, tokenId: "t-infra" }).level).toBe("alert");
+});
+
+test("a delegated service is named as one, never as an unknown actor", () => {
+  const entry = { product: "workers", resourceType: "scripts", resourceId: "x", actorType: "delegated_service" };
+  expect(run(entry).text).toContain("`a delegated service`");
 });
 
 test("an Analytics Engine SQL query is routine, and a failed one alerts", () => {

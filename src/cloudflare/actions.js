@@ -80,10 +80,11 @@ function accountSettings(context) {
 function worker(context) {
   const { entry, token, key } = context;
   const script = entry.resourceId;
-  // An upload is authorised by its session, so it has no actor; nothing serves it until an audited deployment does.
+  // An upload is authorised by the session a deploy opens, so its actor is that delegated service, never a token; nothing
+  // serves it until an audited deployment does.
   if (
     key === "workersassetsupload" &&
-    !entry.actorType &&
+    (entry.actorType === "" || entry.actorType === "delegated_service") &&
     !entry.tokenId &&
     entry.actionResult.toLowerCase() !== "failure"
   ) {

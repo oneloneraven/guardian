@@ -128,6 +128,7 @@ export function actorOf(entry) {
   if (entry.actorType === "user") return entry.tokenId ? "a user API token" : "a dashboard user";
   if (entry.actorType === "system" || entry.actorType === "cloudflare_admin") return "Cloudflare";
   if (entry.actorType === "account" || entry.tokenId) return "an account token";
+  if (entry.actorType === "delegated_service") return "a delegated service";
   return "an unknown actor";
 }
 

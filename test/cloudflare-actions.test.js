@@ -160,7 +160,82 @@ test("DNS changes by an infra token are routine, and by anyone else alert", () =
 test("an unrecognised action alerts naming it", () => {
   expect(run({ product: "magic_transit", resourceType: "tunnel", actionType: "create" })).toEqual({
     level: "alert",
-    text: "Unrecognised Cloudflare action `create` on `magic_transit`/`tunnel`",
+    text: "Unrecognised Cloudflare action `create` on `magic_transit`/`tunnel` by `a dashboard user`: A change",
+  });
+  expect(run({ product: "magic_transit", resourceType: "tunnel", description: "", actorType: "system" }).text).toBe(
+    "Unrecognised Cloudflare action `update` on `magic_transit`/`tunnel` by `Cloudflare`",
+  );
+});
+
+test("Cloudflare's own certificate issuance is routine", () => {
+  for (const [actionType, description] of [
+    ["create", "Certificate pack created"],
+    ["update", "Certificates ordered from the Certificate Authority"],
+    ["update", "Certificate pack deployed"],
+    ["update", "Backup pack issued for certificate pack"],
+  ]) {
+    const result = run({
+      product: "certificates",
+      resourceType: "certificate_pack",
+      actorType: "system",
+      actionType,
+      description,
+    });
+    expect(result, description).toEqual({
+      level: "record",
+      text: `\`Cloudflare\` ${actionType === "create" ? "created" : "changed"} certificates certificate_pack \`res-1\` (${description})`,
+    });
+  }
+});
+
+test("certificate changes by anyone but Cloudflare's systems, or that fail, alert", () => {
+  const cert = { product: "certificates", resourceType: "certificate_pack" };
+  expect(run({ ...cert, actorType: "cloudflare_admin" }).level).toBe("alert");
+  expect(run({ ...cert, actionType: "delete" })).toEqual({
+    level: "alert",
+    text: "`a dashboard user` deleted certificates certificate_pack `res-1`",
+  });
+  expect(run({ ...cert, actorType: "account", tokenId: "t-infra" }).level).toBe("alert");
+  expect(run({ ...cert, actorType: "system", actionResult: "failure" }).level).toBe("alert");
+});
+
+test("DNS changes by Cloudflare's systems are routine, but not by Cloudflare staff", () => {
+  expect(run({ product: "dns", resourceType: "record", actorType: "system", actionType: "create" }).level).toBe(
+    "record",
+  );
+  expect(run({ product: "dns", resourceType: "record", actorType: "system", actionResult: "failure" }).level).toBe(
+    "alert",
+  );
+  expect(run({ product: "dns", resourceType: "record", actorType: "cloudflare_admin" }).level).toBe("alert");
+});
+
+test("a dashboard login says so, and a failed one alerts", () => {
+  expect(run({ resourceType: "user", description: "LOGIN" })).toEqual({
+    level: "info",
+    text: "`a dashboard user` logged in to Cloudflare",
+  });
+  expect(run({ resourceType: "user", description: "LOGIN", actionResult: "failure" })).toEqual({
+    level: "alert",
+    text: "`a dashboard user` failed to log in to Cloudflare",
+  });
+  expect(run({ resourceType: "user", description: "SSO_LOGIN" }).text).toBe(
+    "`a dashboard user` logged in to Cloudflare",
+  );
+  expect(run({ resourceType: "user", actionType: "login", description: "User logged in" }).level).toBe("info");
+});
+
+test("a logout is routine, and a failed one alerts", () => {
+  expect(run({ resourceType: "user", description: "LOGOUT" })).toEqual({
+    level: "record",
+    text: "`a dashboard user` logged out of Cloudflare",
+  });
+  expect(run({ resourceType: "user", description: "LOGOUT", actionResult: "failure" }).level).toBe("alert");
+});
+
+test("any other change to the Cloudflare user alerts naming it", () => {
+  expect(run({ resourceType: "user", description: "Update two-factor authentication" })).toEqual({
+    level: "alert",
+    text: "`a dashboard user` changed the Cloudflare user `res-1` (Update two-factor authentication)",
   });
 });
 

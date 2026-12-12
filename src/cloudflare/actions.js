@@ -140,11 +140,42 @@ function observability(context) {
   return alert(context, `Workers Observability ${entry.resourceType} ${code(entry.resourceId)}`);
 }
 
+/** @param {AuditEntry} entry */
+const automatic = entry =>
+  entry.actorType === "system" && !entry.tokenId && entry.actionResult.toLowerCase() !== "failure";
+
 /** @param {Context} context @returns {Classification} */
 function dns({ entry, token, actor }) {
-  const routine = token && squash(token.purpose).includes("infra") && entry.actionResult.toLowerCase() !== "failure";
+  const routine =
+    automatic(entry) ||
+    (token && squash(token.purpose).includes("infra") && entry.actionResult.toLowerCase() !== "failure");
   const text = `${code(actor)} ${past(entry.actionType)} DNS ${entry.resourceType} ${code(entry.resourceId)}`;
   return /** @type {Classification} */ ({ level: routine ? "record" : "alert", text });
+}
+
+/** @param {Context} context @returns {Classification} */
+const certificates = ({ entry, ...rest }) => {
+  const what = `${entry.product} ${entry.resourceType} ${code(entry.resourceId)}`.replaceAll("  ", " ");
+  return automatic(entry)
+    ? record({ entry, ...rest }, `${what} (${entry.description || entry.actionType})`)
+    : alert({ entry, ...rest }, what);
+};
+
+/** @param {AuditEntry} entry @param {string} kind */
+const session = (entry, kind) =>
+  [entry.description, entry.actionType].some(value => squash(value).replace(/^sso/, "") === kind);
+
+/** @param {Context} context @returns {Classification} */
+function user(context) {
+  const { entry, actor } = context;
+  const failed = entry.actionResult.toLowerCase() === "failure";
+  if (session(entry, "login")) {
+    return failed
+      ? { level: "alert", text: `${code(actor)} failed to log in to Cloudflare` }
+      : { level: "info", text: `${code(actor)} logged in to Cloudflare` };
+  }
+  if (session(entry, "logout") && !failed) return { level: "record", text: `${code(actor)} logged out of Cloudflare` };
+  return alert(context, `the Cloudflare user ${code(entry.resourceId)} (${entry.description || entry.actionType})`);
 }
 
 /** @param {string} what @returns {(context: Context) => Classification} */
@@ -197,6 +228,8 @@ export const ROWS = [
   { name: "cache", matches: key => key.includes("cache"), decide: storage("cache setting") },
   { name: "workers", matches: key => key.includes("worker"), decide: worker },
   { name: "dns", matches: key => key.includes("dns"), decide: dns },
+  { name: "certificates", matches: key => key.startsWith("certificates"), decide: certificates },
+  { name: "user", matches: key => key === "user", decide: user },
 ];
 
 /**
@@ -207,15 +240,17 @@ export const ROWS = [
 export function classify(entry, knownTokens) {
   const key = squash(`${entry.product} ${entry.resourceType}`);
   const row = ROWS.find(candidate => candidate.matches(key));
+  const actor = actorOf(entry);
   if (!row) {
+    const what = entry.description ? `: ${entry.description}` : "";
     return {
       level: "alert",
-      text: `Unrecognised Cloudflare action ${code(entry.actionType)} on ${code(entry.product)}/${code(entry.resourceType)}`,
+      text: `Unrecognised Cloudflare action ${code(entry.actionType)} on ${code(entry.product)}/${code(entry.resourceType)} by ${code(actor)}${what}`,
     };
   }
   return row.decide({
     entry,
-    actor: actorOf(entry),
+    actor,
     token: entry.tokenId ? knownTokens.find(known => known.tokenId === entry.tokenId) : undefined,
     key,
   });

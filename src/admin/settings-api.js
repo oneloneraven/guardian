@@ -115,7 +115,9 @@ export async function readSettings(env) {
       "SELECT name, expected_visibility AS expectedVisibility, accepted_record_sha AS acceptedRecordSha FROM repositories ORDER BY name",
     ),
     all('SELECT id, target, check_id AS "check", match, reason, created_at AS createdAt FROM exceptions ORDER BY id'),
-    all("SELECT token_id AS tokenId, name, purpose, repository FROM known_tokens ORDER BY name"),
+    all(
+      "SELECT token_id AS tokenId, name, purpose, repository, changes_dns AS changesDns FROM known_tokens ORDER BY name",
+    ),
     all(
       "SELECT id, actor, key, from_value, to_value, changed_at, notified FROM settings_audit ORDER BY id DESC LIMIT 50",
     ),
@@ -135,7 +137,7 @@ export async function readSettings(env) {
     links: { engage: webOrigin(env.ENGAGE_ADMIN_URL), coraxia: webOrigin(env.CORAXIA_URL) },
     repositories: repositories.results,
     exceptions: exceptions.results,
-    tokens: tokens.results,
+    tokens: tokens.results.map(token => ({ ...token, changesDns: token.changesDns === 1 })),
     audit: audit.results.map(row => ({
       id: row.id,
       actor: row.actor,
@@ -337,6 +339,8 @@ export async function postToken({ env, email, fetchImpl }, body) {
   const purpose = required(body.purpose, "purpose");
   const repository = optional(body.repository, "repository");
   if (repository !== null && !REPOSITORY.test(repository)) throw new Invalid("repository must be a repository name");
+  const changesDns = body.changesDns ?? false;
+  if (typeof changesDns !== "boolean") throw new Invalid("changesDns must be true or false");
   if (await env.DB.prepare("SELECT 1 FROM known_tokens WHERE token_id = ?1").bind(tokenId).first()) {
     return json(409, { error: "tokenId is already known" });
   }
@@ -347,11 +351,13 @@ export async function postToken({ env, email, fetchImpl }, body) {
         email,
         key: "tokens",
         from: null,
-        to: { tokenId, name, purpose, repository },
+        to: { tokenId, name, purpose, repository, changesDns },
         apply: db => [
           db
-            .prepare("INSERT INTO known_tokens (token_id, name, purpose, repository) VALUES (?1, ?2, ?3, ?4)")
-            .bind(tokenId, name, purpose, repository),
+            .prepare(
+              "INSERT INTO known_tokens (token_id, name, purpose, repository, changes_dns) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )
+            .bind(tokenId, name, purpose, repository, changesDns ? 1 : 0),
         ],
       },
       fetchImpl,
@@ -370,7 +376,7 @@ export async function postToken({ env, email, fetchImpl }, body) {
 export async function deleteToken({ env, email, fetchImpl }, tokenId) {
   const row = TOKEN_ID.test(tokenId)
     ? await env.DB.prepare(
-        "SELECT token_id AS tokenId, name, purpose, repository FROM known_tokens WHERE token_id = ?1",
+        "SELECT token_id AS tokenId, name, purpose, repository, changes_dns AS changesDns FROM known_tokens WHERE token_id = ?1",
       )
         .bind(tokenId)
         .first()
@@ -381,7 +387,7 @@ export async function deleteToken({ env, email, fetchImpl }, tokenId) {
     {
       email,
       key: "tokens",
-      from: row,
+      from: { ...row, changesDns: row.changesDns === 1 },
       to: null,
       apply: db => [db.prepare("DELETE FROM known_tokens WHERE token_id = ?1").bind(tokenId)],
     },

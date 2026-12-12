@@ -2,7 +2,7 @@
  * @typedef {{ version: string | null, unknown?: string } | null} StandardState
  * @typedef {{ name: string, expectedVisibility: "public" | "private" | null, acceptedRecordSha: string | null }} Repository
  * @typedef {{ id: number, target: string, check: string, match: string | null, reason: string, createdAt: string }} Exception
- * @typedef {{ tokenId: string, name: string, purpose: string, repository: string | null }} KnownToken
+ * @typedef {{ tokenId: string, name: string, purpose: string, repository: string | null, changesDns: boolean }} KnownToken
  * @typedef {{ id: number, actor: string, key: string, from: unknown, to: unknown, changedAt: string, notified: boolean }} AuditEntry
  * @typedef {{ sha: string, modules: string[], flags: Record<string, boolean>, skipped: Record<string, string> }} RecordView
  * @typedef {{ kind: "accept-record" } | { kind: "bootstrap", step: string, link: string | null } | { kind: "github", link: string }} Fix
@@ -80,7 +80,7 @@ export const addException = exception => request("POST", "/api/exceptions", exce
 /** @param {number} id */
 export const removeException = id => request("DELETE", `/api/exceptions/${id}`);
 
-/** @param {{ tokenId: string, name: string, purpose: string, repository?: string }} token */
+/** @param {{ tokenId: string, name: string, purpose: string, repository?: string, changesDns: boolean }} token */
 export const addToken = token => request("POST", "/api/tokens", token);
 
 /** @param {string} tokenId */

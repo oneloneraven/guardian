@@ -21,7 +21,9 @@ const entry = over => ({
 
 const known = [
   { tokenId: "t-deploy", name: "guardian deploy", purpose: "Deploy Guardian", repository: "guardian" },
-  { tokenId: "t-infra", name: "infra", purpose: "Guardian infra apply", repository: null },
+  { tokenId: "t-infra", name: "infra", purpose: "Guardian infra apply", repository: null, changesDns: true },
+  { tokenId: "t-acme", name: "acme", purpose: "DNS-01 challenges", repository: null, changesDns: true },
+  { tokenId: "t-worded", name: "worded", purpose: "Zone infra apply", repository: null, changesDns: false },
   { tokenId: "t-coraxia", name: "coraxia", purpose: "Coraxia infra apply", repository: null },
 ];
 const mint = (/** @type {string} */ repo, /** @type {string} */ environment, /** @type {string} */ tokenId) => ({
@@ -151,7 +153,7 @@ test("Worker routes by a repository's token are routine, and by anyone else aler
   expect(run({ product: "workers", resourceType: "route" }).level).toBe("alert");
 });
 
-test("DNS changes by an infra token are routine, and by anyone else alert", () => {
+test("DNS changes by a token allowed to change DNS records are routine, and by anyone else alert", () => {
   expect(run({ product: "dns", resourceType: "record", tokenId: "t-infra" }).level).toBe("record");
   expect(run({ product: "dns", resourceType: "record", tokenId: "t-deploy" }).level).toBe("alert");
   expect(run({ product: "dns", resourceType: "record" }).level).toBe("alert");
@@ -197,6 +199,19 @@ test("certificate changes by anyone but Cloudflare's systems, or that fail, aler
   });
   expect(run({ ...cert, actorType: "account", tokenId: "t-infra" }).level).toBe("alert");
   expect(run({ ...cert, actorType: "system", actionResult: "failure" }).level).toBe("alert");
+});
+
+test("the DNS setting decides, whatever the token's purpose says", () => {
+  expect(run({ product: "dns", resourceType: "record", tokenId: "t-acme", actionType: "create" }).level).toBe("record");
+  expect(run({ product: "dns", resourceType: "record", tokenId: "t-acme", actionResult: "failure" }).level).toBe(
+    "alert",
+  );
+  expect(run({ product: "dns", resourceType: "record", tokenId: "t-worded" }).level).toBe("alert");
+});
+
+test("DNS changes by an infra mint are routine, and by any other mint alert", () => {
+  expect(run({ product: "dns", resourceType: "record", tokenId: "m-guardian-infra" }).level).toBe("record");
+  expect(run({ product: "dns", resourceType: "record", tokenId: "m-engage-preview" }).level).toBe("alert");
 });
 
 test("DNS changes by Cloudflare's systems are routine, but not by Cloudflare staff", () => {

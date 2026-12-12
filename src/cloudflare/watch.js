@@ -18,12 +18,15 @@ const REAL = { readAudit, recordAudit, raiseFor };
 
 /** @param {WatchEnv} env */
 async function knownTokens(env) {
-  const { results } = await env.DB.prepare("SELECT token_id, name, purpose, repository FROM known_tokens").all();
+  const { results } = await env.DB.prepare(
+    "SELECT token_id, name, purpose, repository, changes_dns FROM known_tokens",
+  ).all();
   return results.map(row => ({
     tokenId: String(row.token_id),
     name: String(row.name),
     purpose: String(row.purpose),
     repository: row.repository === null ? null : String(row.repository),
+    changesDns: row.changes_dns === 1,
   }));
 }
 

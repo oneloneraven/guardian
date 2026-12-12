@@ -330,7 +330,7 @@ describe("admin page", () => {
     await $("button=Add token").click();
     await expect($("#tokens .saved")).toHaveText("Token added.");
     expect(post.calls[0].postData).toBe(
-      JSON.stringify({ tokenId: "def456", name: "Guardian Deploy", purpose: "Deploys Guardian" }),
+      JSON.stringify({ tokenId: "def456", name: "Guardian Deploy", purpose: "Deploys Guardian", changesDns: false }),
     );
 
     await $("#token-repository").selectByAttribute("value", "engage");
@@ -340,7 +340,32 @@ describe("admin page", () => {
     await $("button=Add token").click();
     await browser.waitUntil(async () => post.calls.length === 2);
     expect(post.calls[1].postData).toBe(
-      JSON.stringify({ tokenId: "def456", name: "Guardian Deploy", purpose: "Deploys Guardian", repository: "engage" }),
+      JSON.stringify({
+        tokenId: "def456",
+        name: "Guardian Deploy",
+        purpose: "Deploys Guardian",
+        repository: "engage",
+        changesDns: false,
+      }),
+    );
+  });
+
+  it("a token can be allowed to change DNS records, and the table says which tokens can", async () => {
+    await mockPage();
+    const post = await browser.mock(api("/api/tokens"), { method: "post" });
+    await post.respond({ ok: true }, { statusCode: 201 });
+    await browser.url("/#tab=tokens");
+    await expect($('tr[data-token="abc123"] td:nth-of-type(4)')).toHaveText("No");
+    await expect($('tr[data-token="acme0"] td:nth-of-type(4)')).toHaveText("Changes them");
+    await expect($("#token-changesDns")).toHaveValue("no");
+    await $("#token-changesDns").selectByAttribute("value", "yes");
+    await $("#token-tokenId").setValue("acme1");
+    await $("#token-name").setValue("ACME");
+    await $("#token-purpose").setValue("DNS-01 challenges");
+    await $("button=Add token").click();
+    await expect($("#tokens .saved")).toHaveText("Token added.");
+    expect(post.calls[0].postData).toBe(
+      JSON.stringify({ tokenId: "acme1", name: "ACME", purpose: "DNS-01 challenges", changesDns: true }),
     );
   });
 

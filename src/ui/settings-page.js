@@ -301,6 +301,11 @@ const VISIBILITY = [
   ["private", "Private"],
 ];
 
+const DNS_CHOICES = [
+  ["no", "Alert on its DNS changes"],
+  ["yes", "Its DNS changes are routine"],
+];
+
 /**
  * Loads the live record's changes on demand, and accepts it after an inline confirmation.
  * @param {Page} page
@@ -572,6 +577,7 @@ function tokensSection(page) {
           { text: "Token id" },
           { text: "Repository" },
           { text: "Purpose" },
+          { text: "DNS records" },
           { text: "Action", class: "cs-actions" },
         ],
         tokens.map(token =>
@@ -582,6 +588,7 @@ function tokensSection(page) {
             h("td", null, token.tokenId),
             h("td", { class: token.repository ? null : "muted" }, token.repository ?? "None"),
             h("td", { class: "wrap" }, token.purpose),
+            h("td", { class: token.changesDns ? null : "muted" }, token.changesDns ? "Changes them" : "No"),
             h(
               "td",
               { class: "cs-actions wrap" },
@@ -621,6 +628,14 @@ function tokensSection(page) {
             type: "select",
             options: repositoryOptions(page.settings, page.results),
           },
+          {
+            name: "changesDns",
+            label: "DNS records",
+            type: "select",
+            hint: "Routine for an infra apply token or an ACME client's DNS-01 challenges. Otherwise each DNS change alerts.",
+            options: DNS_CHOICES,
+            value: "no",
+          },
         ],
         submit: "Add token",
         check: values =>
@@ -636,6 +651,7 @@ function tokensSection(page) {
             name: values.name.trim(),
             purpose: values.purpose.trim(),
             ...(values.repository.trim() && { repository: values.repository.trim() }),
+            changesDns: values.changesDns === "yes",
           }),
         saved: "Token added.",
       }),

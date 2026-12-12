@@ -20,7 +20,10 @@ export const SETTINGS = {
       createdAt: "2026-11-27T10:00:00.000Z",
     },
   ],
-  tokens: [{ tokenId: "abc123", name: "Engage Deploy", purpose: "Deploys Engage", repository: "engage" }],
+  tokens: [
+    { tokenId: "abc123", name: "Engage Deploy", purpose: "Deploys Engage", repository: "engage", changesDns: false },
+    { tokenId: "acme0", name: "ACME", purpose: "DNS-01 challenges", repository: null, changesDns: true },
+  ],
   audit: [
     {
       id: 2,

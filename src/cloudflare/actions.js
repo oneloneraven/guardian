@@ -2,7 +2,7 @@ import { actorOf } from "./audit.js";
 
 /**
  * @typedef {import("./audit.js").AuditEntry} AuditEntry
- * @typedef {{ tokenId: string, name: string, purpose: string, repository: string | null, mint?: { repo: string, environment: string } }} KnownToken
+ * @typedef {{ tokenId: string, name: string, purpose: string, repository: string | null, changesDns?: boolean, mint?: { repo: string, environment: string } }} KnownToken
  * @typedef {{ level: "alert" | "info" | "record", text: string }} Classification
  * @typedef {{ entry: AuditEntry, actor: string, token: KnownToken | undefined, key: string }} Context
  * @typedef {{ name: string, matches: (key: string) => boolean, decide: (context: Context) => Classification }} Row
@@ -148,7 +148,8 @@ const automatic = entry =>
 function dns({ entry, token, actor }) {
   const routine =
     automatic(entry) ||
-    (token && squash(token.purpose).includes("infra") && entry.actionResult.toLowerCase() !== "failure");
+    (Boolean(token?.changesDns || token?.mint?.environment === "infra") &&
+      entry.actionResult.toLowerCase() !== "failure");
   const text = `${code(actor)} ${past(entry.actionType)} DNS ${entry.resourceType} ${code(entry.resourceId)}`;
   return /** @type {Classification} */ ({ level: routine ? "record" : "alert", text });
 }

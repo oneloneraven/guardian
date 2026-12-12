@@ -178,7 +178,9 @@ test("each mutation is saved, audited and announced once", async () => {
     apps: ["engage", "guardian"],
     repositories: [{ name: "engage", expectedVisibility: "public", acceptedRecordSha: null }],
     exceptions: [{ target: "engage", check: "secrets-known", match: null, reason: "Better Stack" }],
-    tokens: [{ tokenId: "abc123", name: "Engage Deploy", purpose: "Deploys Engage", repository: null }],
+    tokens: [
+      { tokenId: "abc123", name: "Engage Deploy", purpose: "Deploys Engage", repository: null, changesDns: false },
+    ],
   });
   expect(settings.audit).toHaveLength(6);
   expect(settings.audit[0]).toMatchObject({ actor: "the owner", key: "standard", notified: true });
@@ -192,9 +194,18 @@ test("each mutation is saved, audited and announced once", async () => {
   expect(after.tokens).toEqual([]);
   expect(after.audit[0]).toMatchObject({
     key: "tokens",
-    from: { tokenId: "abc123", name: "Engage Deploy", purpose: "Deploys Engage", repository: null },
+    from: { tokenId: "abc123", name: "Engage Deploy", purpose: "Deploys Engage", repository: null, changesDns: false },
     to: null,
   });
+});
+
+test("a token allowed to change DNS records is saved and audited with that setting", async () => {
+  const out = outbound();
+  const body = { tokenId: "acme1", name: "ACME", purpose: "DNS-01 challenges", changesDns: true };
+  expect((await send(call("POST", "/api/tokens", body), owner, out.fetchImpl)).status).toBe(201);
+  const settings = await (await send(call("GET", "/api/settings"))).json();
+  expect(settings.tokens).toEqual([{ ...body, repository: null }]);
+  expect(settings.audit[0]).toMatchObject({ key: "tokens", from: null, to: { ...body, repository: null } });
 });
 
 test("PUT /api/alerts is audited and announced, and refuses a non-boolean with 400", async () => {
@@ -257,6 +268,12 @@ test("invalid bodies answer 400 naming the field, and audit nothing", async () =
     ["POST", "/api/tokens", { tokenId: "a b", name: "n", purpose: "p" }, "tokenId must be a token id"],
     ["POST", "/api/tokens", { tokenId: "abc", purpose: "p" }, "name is required"],
     ["POST", "/api/tokens", { tokenId: "abc", name: "n", purpose: "p", repository: 1 }, "repository must be text"],
+    [
+      "POST",
+      "/api/tokens",
+      { tokenId: "abc", name: "n", purpose: "p", changesDns: "yes" },
+      "changesDns must be true or false",
+    ],
     ["POST", "/api/owners", { values: [] }, null],
   ];
   for (const [method, path, body, error] of cases) {

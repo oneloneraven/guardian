@@ -11,7 +11,7 @@ import { list, unreadable } from "./result.js";
  * @typedef {import("../github/reader.js").Reader} Reader
  * @typedef {import("../results/store.js").Transition} Transition
  * @typedef {import("./result.js").Result} Result
- * @typedef {import("../settings/store.js").SettingsEnv & { GITHUB_ORG?: string, GITHUB_APP_ID?: string, GITHUB_APP_PRIVATE_KEY?: string }} RunEnv
+ * @typedef {import("../settings/store.js").SettingsEnv & { GITHUB_ORG?: string, GITHUB_APP_CLIENT_ID?: string, GITHUB_APP_PRIVATE_KEY?: string }} RunEnv
  * @typedef {"event" | "sweep" | "daily"} By
  * @typedef {{ id: string, kind: string | null }} CheckRef
  * @typedef {{ check_id: string, match: string | null, reason: string }} ExceptionRow

@@ -30,7 +30,7 @@ async function generatePair() {
 }
 
 const { pem } = await generatePair();
-const ENV = { GITHUB_APP_ID: "123", GITHUB_APP_PRIVATE_KEY: pem, GITHUB_ORG: "oneloneraven" };
+const ENV = { GITHUB_APP_CLIENT_ID: "123", GITHUB_APP_PRIVATE_KEY: pem, GITHUB_ORG: "oneloneraven" };
 
 beforeEach(() => clearInstallationToken());
 afterEach(() => vi.useRealTimers());
@@ -93,7 +93,7 @@ test("installationToken throws GithubUnavailable without an App id or key", asyn
   const fetchImpl = vi.fn();
   for (const env of [
     {},
-    { ...ENV, GITHUB_APP_ID: "" },
+    { ...ENV, GITHUB_APP_CLIENT_ID: "" },
     { ...ENV, GITHUB_APP_PRIVATE_KEY: "" },
     { ...ENV, GITHUB_ORG: "" },
   ]) {

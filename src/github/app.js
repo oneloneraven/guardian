@@ -6,7 +6,7 @@ export const HEADERS = {
 };
 const TOKEN_MARGIN_MS = 5 * 60 * 1000;
 
-/** @typedef {{ GITHUB_APP_ID?: string, GITHUB_APP_PRIVATE_KEY?: string, GITHUB_ORG?: string }} GithubEnv */
+/** @typedef {{ GITHUB_APP_CLIENT_ID?: string, GITHUB_APP_PRIVATE_KEY?: string, GITHUB_ORG?: string }} GithubEnv */
 
 export class GithubUnavailable extends Error {}
 
@@ -31,13 +31,13 @@ async function importKey(pem) {
 
 /**
  * A short-lived JWT that authenticates as the App itself.
- * @param {string} appId
+ * @param {string} clientId
  * @param {string} pem a PKCS#8 private key
  * @param {number} [nowS]
  */
-export async function appJwt(appId, pem, nowS = Math.floor(Date.now() / 1000)) {
+export async function appJwt(clientId, pem, nowS = Math.floor(Date.now() / 1000)) {
   const unsigned = `${base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${base64url(
-    JSON.stringify({ iat: nowS - 60, exp: nowS + 540, iss: appId }),
+    JSON.stringify({ iat: nowS - 60, exp: nowS + 540, iss: clientId }),
   )}`;
   const signature = await crypto.subtle.sign(
     "RSASSA-PKCS1-v1_5",
@@ -70,12 +70,12 @@ async function appCall(fetchImpl, method, path, jwt) {
  * @returns {Promise<string>}
  */
 export async function installationToken(env, fetchImpl = fetch) {
-  const { GITHUB_APP_ID: appId, GITHUB_APP_PRIVATE_KEY: pem, GITHUB_ORG: org } = env;
-  if (!appId || !pem || !org) throw new GithubUnavailable("github-app-not-configured");
-  const key = `${appId}/${org}`;
+  const { GITHUB_APP_CLIENT_ID: clientId, GITHUB_APP_PRIVATE_KEY: pem, GITHUB_ORG: org } = env;
+  if (!clientId || !pem || !org) throw new GithubUnavailable("github-app-not-configured");
+  const key = `${clientId}/${org}`;
   if (cached && cached.key === key && cached.expiresAt - TOKEN_MARGIN_MS > Date.now()) return cached.token;
   try {
-    const jwt = await appJwt(appId, pem);
+    const jwt = await appJwt(clientId, pem);
     const installation = await appCall(fetchImpl, "GET", `/orgs/${encodeURIComponent(org)}/installation`, jwt);
     const granted = await appCall(fetchImpl, "POST", `/app/installations/${installation.id}/access_tokens`, jwt);
     cached = { key, token: granted.token, expiresAt: Date.parse(granted.expires_at) };

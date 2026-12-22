@@ -52,7 +52,7 @@ export function reader(token, fetchImpl = fetch, timeoutMs = TIMEOUT_MS) {
       });
       return {
         status: response.status,
-        body: response.ok ? await response.json() : null,
+        body: response.ok && response.status !== 204 ? await response.json() : null,
         next: nextLink(response.headers.get("Link")),
       };
     } catch {

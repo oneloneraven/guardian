@@ -111,3 +111,8 @@ test("blob decodes a git blob by sha", async () => {
   expect(await read.blob("o/r", "gone")).toBeNull();
   await expect(read.blob("o/r", "nope")).rejects.toMatchObject({ what: "nope", status: 500 });
 });
+
+test("a successful answer with no body keeps its status", async () => {
+  const fetchImpl = async () => new Response(null, { status: 204 });
+  expect(await reader("t", fetchImpl).get("/x")).toEqual({ status: 204, body: null });
+});

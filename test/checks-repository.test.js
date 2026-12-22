@@ -215,6 +215,32 @@ test("security-features fails naming each feature that is off", async () => {
   expect(result.reason).toContain("`private_vulnerability_reporting` is off");
 });
 
+const withAlerts = answer => {
+  const base = context({ live: { security_and_analysis: allOn } });
+  const read = stubReader({ ...featureRoutes, [`/repos/${R}/vulnerability-alerts`]: answer });
+  const expected = { ...base.expected, securityFeatures: [...base.expected.securityFeatures, "dependabot_alerts"] };
+  return REPOSITORY_KINDS["security-features"]({ ...base, read, expected });
+};
+
+test("security-features passes when Dependabot alerts are on, which GitHub answers with 204", async () => {
+  expect(await withAlerts({ status: 204, body: null })).toMatchObject({ status: "pass" });
+});
+
+test("security-features fails when Dependabot alerts are off, which GitHub answers with 404", async () => {
+  expect(await withAlerts({ status: 404, body: null })).toMatchObject({
+    status: "fail",
+    reason: "`dependabot_alerts` is off",
+  });
+});
+
+test("security-features is unknown when Dependabot alerts can't be read", async () => {
+  expect(await withAlerts({ status: 403, body: null })).toMatchObject({
+    status: "unknown",
+    reason: "Can't read `dependabot_alerts`: the GitHub App needs the `Administration read` permission",
+  });
+  expect(await withAlerts({ status: 0, body: null })).toMatchObject({ status: "unknown" });
+});
+
 test("actions-settings passes when the workflow permissions match", async () => {
   const read = stubReader({
     [`/repos/${R}/actions/permissions/workflow`]: ok({

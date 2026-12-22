@@ -228,6 +228,10 @@ const securityFeatures = expectingKind("/settings/security_analysis", async (ctx
       const { status, body } = await ctx.read.get(`/repos/${ctx.repo}/private-vulnerability-reporting`);
       if (status !== 200) unreadables.push(unreadable(`\`${feature}\``, status, "Metadata read"));
       else if (body?.enabled !== true) problems.push(`\`${feature}\` is off`);
+    } else if (feature === "dependabot_alerts") {
+      const { status } = await ctx.read.get(`/repos/${ctx.repo}/vulnerability-alerts`);
+      if (status === 404) problems.push(`\`${feature}\` is off`);
+      else if (status !== 204) unreadables.push(unreadable(`\`${feature}\``, status, "Administration read"));
     } else if (!ctx.live.security_and_analysis) {
       unreadables.push(unreadable(`\`${feature}\``, 403, "Metadata read"));
     } else if (ctx.live.security_and_analysis[feature]?.status !== "enabled") {

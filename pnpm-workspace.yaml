@@ -15,4 +15,6 @@ allowBuilds:
   # wrangler's local runtime downloads its platform binary at install.
   "workerd": true
 
-overrides: {}
+overrides:
+  # GHSA-4x64-245j-54h4: cheerio-select still asks for css-what 6, which has no patched release.
+  "css-what@<8.1.0": "^8.1.0"

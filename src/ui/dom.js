@@ -61,15 +61,14 @@ export function icon(...paths) {
 
 /**
  * A mark from the page's sprite, drawn in the top bar.
- * @param {"e" | "g" | "c"} letter
- * @param {boolean} small
+ * @param {"e" | "g"} letter
  */
-export function mark(letter, small) {
+export function mark(letter) {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
   const use = document.createElementNS(SVG, "use");
   use.setAttribute("href", `#mark-${letter}`);
   svg.append(use);
-  return h("span", { class: small ? "cs-mark cs-mark-small" : "cs-mark" }, svg);
+  return h("span", { class: "cs-mark" }, svg);
 }

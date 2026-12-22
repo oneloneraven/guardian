@@ -90,6 +90,16 @@ for (const colorScheme of ["light", "dark"]) {
         await browser.mockRestoreAll();
       });
 
+      it("the open product switcher has no WCAG 2.2 AA violations", async () => {
+        await mockPage();
+        await browser.url("/");
+        await $("#results").waitForExist();
+        await $(".cs-switcher-button").click();
+        await $('.cs-switcher [role="menu"]').waitForDisplayed();
+        expect(await violations()).toEqual([]);
+        await browser.mockRestoreAll();
+      });
+
       it("every tab, with its dropdowns, has no WCAG 2.2 AA violations", async () => {
         await mockPage();
         await browser.url("/");

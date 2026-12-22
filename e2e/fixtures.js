@@ -5,7 +5,7 @@ export const SETTINGS = {
   owners: ["raven"],
   apps: ["engage", "guardian"],
   alerts: { enabled: false },
-  links: { engage: "http://127.0.0.1:4178", coraxia: "http://127.0.0.1:4175" },
+  links: { engage: "http://127.0.0.1:4178" },
   repositories: [
     { name: "engage", expectedVisibility: "public", acceptedRecordSha: null },
     { name: "new-thing", expectedVisibility: null, acceptedRecordSha: null },

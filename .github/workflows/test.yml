@@ -39,8 +39,32 @@ jobs:
       - uses: $/.github/actions/setup-node-pnpm
       - run: pnpm test:coverage
 
+  scope:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Decide whether this pull request needs the browser tests
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          printf '%s\n' "$files" | env -u GH_TOKEN node .github/scripts/browser-scope.mjs | tee scope.txt
+          grep '^run=' scope.txt >> "$GITHUB_OUTPUT"
+
   e2e-run:
-    needs: [lint, typecheck]
+    needs: [scope, lint, typecheck]
+    if: needs.scope.outputs.run == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,18 +75,28 @@ jobs:
 
   e2e:
     if: ${{ !cancelled() }}
-    needs: [lint, typecheck, e2e-run]
+    needs: [scope, lint, typecheck, e2e-run]
     runs-on: ubuntu-26.04
     steps:
       - name: Require the browser run
         env:
           LINT: ${{ needs.lint.result }}
           TYPECHECK: ${{ needs.typecheck.result }}
+          SCOPE: ${{ needs.scope.result }}
+          NEEDED: ${{ needs.scope.outputs.run }}
           RUN: ${{ needs.e2e-run.result }}
         run: |
           if [ "$LINT" != success ] || [ "$TYPECHECK" != success ]; then
             echo "::error::E2E did not run because a quick check failed (lint: $LINT, typecheck: $TYPECHECK)"
             exit 1
+          fi
+          if [ "$SCOPE" != success ]; then
+            echo "::error::E2E did not run because the scope job finished with: $SCOPE"
+            exit 1
+          fi
+          if [ "$NEEDED" = false ]; then
+            echo "Skipped: nothing the app is built from changed."
+            exit 0
           fi
           if [ "$RUN" != success ]; then
             echo "::error::E2E finished with: $RUN"

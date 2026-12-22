@@ -177,6 +177,9 @@ browser support, loading, empty and error states, and accessibility.
 - **Browser runs wait for lint and typecheck.** The `e2e`
   check fails with a reason if a quick check failed, rather than passing as
   skipped. Superseded pull request runs are cancelled.
+- **Browser runs are skipped when the app can't be affected,** such as a
+  docs-only change. `.github/scripts/browser-scope.mjs` lists the paths that
+  don't count; take one off if the app starts being built from it.
 - **Escape all user-controlled data** before it's interpolated into HTML.
   Never build markup from raw input.
 - **A real `<button>` for anything clickable.** Modals have

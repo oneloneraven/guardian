@@ -123,7 +123,7 @@ test("GET /api/settings returns every section, empty to start with", async () =>
     apps: [],
     alerts: { enabled: false },
     mintChecksAlerting: { enabled: false },
-    links: { engage: null, coraxia: null },
+    links: { engage: null },
     repositories: [],
     exceptions: [],
     tokens: [],
@@ -131,27 +131,24 @@ test("GET /api/settings returns every section, empty to start with", async () =>
   });
 });
 
-test("GET /api/settings gives the other tools' links: Engage's admin as set, and Coraxia by its origin", async () => {
+test("GET /api/settings gives the link to Engage's admin by its origin", async () => {
   const withLinks = {
     ...base,
-    ENGAGE_ADMIN_URL: "https://engage.example.test",
-    CORAXIA_URL: "https://coraxia.example.test/v1/mints?x=1",
+    ENGAGE_ADMIN_URL: "https://engage.example.test/inbox?x=1",
   };
   const response = await routeAdmin(call("GET", "/api/settings"), withLinks, owner);
   expect((await response.json()).links).toEqual({
     engage: "https://engage.example.test",
-    coraxia: "https://coraxia.example.test",
   });
 });
 
-test("GET /api/settings leaves out a link that isn't set or isn't a web address", async () => {
-  const response = await routeAdmin(
-    call("GET", "/api/settings"),
-    { ...base, ENGAGE_ADMIN_URL: "not a url", CORAXIA_URL: "javascript:alert(1)" },
-    owner,
-  );
-  expect((await response.json()).links).toEqual({ engage: null, coraxia: null });
-});
+test.each([undefined, "not a url", "javascript:alert(1)"])(
+  "GET /api/settings leaves out Engage's link when it's %s",
+  async url => {
+    const response = await routeAdmin(call("GET", "/api/settings"), { ...base, ENGAGE_ADMIN_URL: url }, owner);
+    expect((await response.json()).links).toEqual({ engage: null });
+  },
+);
 
 test("each mutation is saved, audited and announced once", async () => {
   const out = outbound();

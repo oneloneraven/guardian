@@ -101,7 +101,7 @@ function webOrigin(value) {
   }
 }
 
-/** @param {SettingsEnv & { CORAXIA_URL?: string, ENGAGE_ADMIN_URL?: string }} env */
+/** @param {SettingsEnv & { ENGAGE_ADMIN_URL?: string }} env */
 export async function readSettings(env) {
   const all = async (/** @type {string} */ sql) => env.DB.prepare(sql).all();
   const [pin, loaded, owners, apps, alerts, mintAlerting, repositories, exceptions, tokens, audit] = await Promise.all([
@@ -134,7 +134,7 @@ export async function readSettings(env) {
     apps: list(apps),
     alerts: { enabled: alerts === "on" },
     mintChecksAlerting: { enabled: mintAlerting === "on" },
-    links: { engage: webOrigin(env.ENGAGE_ADMIN_URL), coraxia: webOrigin(env.CORAXIA_URL) },
+    links: { engage: webOrigin(env.ENGAGE_ADMIN_URL) },
     repositories: repositories.results,
     exceptions: exceptions.results,
     tokens: tokens.results.map(token => ({ ...token, changesDns: token.changesDns === 1 })),

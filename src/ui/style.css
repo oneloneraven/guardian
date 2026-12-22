@@ -158,3 +158,15 @@ h2:focus {
   height: 0;
   overflow: hidden;
 }
+
+/* The menu button, switcher and last sweep don't all fit the narrowest phones. */
+@media (width < 400px) {
+  .switcher-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

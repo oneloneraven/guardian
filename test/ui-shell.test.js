@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { failingCount, sweepLine } from "../src/ui/shell.js";
+import { failingCount, sweepLine, switcherApps } from "../src/ui/shell.js";
 
 const result = (status, checkedAt) => ({ status, checkedAt });
 
@@ -21,4 +21,13 @@ test("the sweep line gives the latest check time and the pinned standard", () =>
 test("the sweep line says so when nothing has run or nothing is pinned", () => {
   expect(sweepLine([], null)).toEqual({ at: null, standard: null });
   expect(sweepLine(null, { version: null, unknown: "Pinned standard missing" })).toEqual({ at: null, standard: null });
+});
+
+test("the switcher offers Engage and Guardian, or Guardian alone when Engage's address isn't set", () => {
+  const offered = (/** @type {string | null} */ engage) => switcherApps({ engage }).map(app => [app.name, app.href]);
+  expect(offered("https://engage.example")).toEqual([
+    ["Engage", "https://engage.example"],
+    ["Guardian", "/"],
+  ]);
+  expect(offered(null)).toEqual([["Guardian", "/"]]);
 });

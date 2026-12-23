@@ -1,0 +1,21 @@
+name: Show test coverage
+description: Adds the share of the code the unit tests run, and the changed lines they don't, to the run's summary.
+inputs:
+  report:
+    description: The coverage report, in LCOV format or as Kover's XML.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REPORT: ${{ inputs.report }}
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        changes=()
+        if [ -n "$PR_NUMBER" ]; then
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" > "$RUNNER_TEMP/changes.json"
+          changes=("$RUNNER_TEMP/changes.json")
+        fi
+        env -u GH_TOKEN node .github/scripts/coverage-summary.mjs "$REPORT" "${changes[@]}" >> "$GITHUB_STEP_SUMMARY"

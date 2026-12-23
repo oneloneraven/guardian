@@ -14,7 +14,12 @@ const NODE_TESTS = [
 export default defineConfig({
   test: {
     passWithNoTests: true,
-    coverage: { provider: "v8", reporter: ["text", "json-summary"] },
+    coverage: {
+      provider: "v8",
+      include: ["**/*.{js,mjs}"],
+      exclude: [".*/**", "dist/**", "test/**", "e2e/**", "*.config.js", "*.conf.js"],
+      reporter: ["text", "lcov"],
+    },
     projects: [
       {
         test: {

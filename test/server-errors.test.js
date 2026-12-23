@@ -7,7 +7,9 @@ const NOW = new Date("2026-12-23T14:15:00.000Z");
 const LATER = new Date("2026-12-23T14:30:00.000Z");
 
 beforeEach(async () => {
-  await env.DB.batch(["alerts", "results", "settings"].map(table => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(
+    ["alerts", "results", "settings", "exceptions"].map(table => env.DB.prepare(`DELETE FROM ${table}`)),
+  );
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -103,4 +105,27 @@ test.each([
 test("without the binding every product is unknown, never a pass", async () => {
   const transitions = await watchServerErrors(env, NOW);
   expect(new Set(transitions.map(({ status }) => status))).toEqual(new Set(["unknown"]));
+});
+
+const unreadable = answering(() => {
+  throw new Error("down");
+}).config;
+
+test("a failure survives a read that fails, so it alerts once and still says when it's over", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  for (const config of [counts(80, 12), unreadable, counts(95, 20), unreadable, counts(80, 0)])
+    await raiseFor(env, await watchServerErrors(config, NOW));
+  expect(await alertTexts()).toEqual([
+    "engage: Server error check failed: 12 of 80 requests got a server error in the hour to 14:15 UTC on 23 Dec.",
+    "engage: Server error check resolved.",
+  ]);
+});
+
+test("an exception skips the check for its product only", async () => {
+  await env.DB.prepare(
+    "INSERT INTO exceptions (target, check_id, reason) VALUES ('engage', 'server-errors', 'Load test')",
+  ).run();
+  const transitions = await watchServerErrors(counts(80, 12), NOW);
+  expect(engageIn(transitions)).toMatchObject({ status: "skipped", reason: "Load test" });
+  expect(transitions.filter(({ status }) => status === "pass")).toHaveLength(5);
 });

@@ -102,6 +102,20 @@ async function check(env, dataset, now, timeoutMs) {
 }
 
 /**
+ * @param {ServerErrorsEnv} env
+ * @param {string} target
+ * @returns {Promise<string | null>} the owner's reason for skipping this check, if there is one
+ */
+async function exceptionFor(env, target) {
+  const row = await env.DB.prepare(
+    "SELECT reason FROM exceptions WHERE target = ?1 AND check_id = ?2 AND match IS NULL ORDER BY id LIMIT 1",
+  )
+    .bind(target, SERVER_ERRORS_CHECK)
+    .first();
+  return row ? String(row.reason) : null;
+}
+
+/**
  * Checks each product's last hour of production requests for server errors.
  * @param {ServerErrorsEnv} env
  * @param {Date} now
@@ -111,13 +125,19 @@ async function check(env, dataset, now, timeoutMs) {
 export async function watchServerErrors(env, now, timeoutMs = TIMEOUT_MS) {
   return Promise.all(
     Object.entries(REQUEST_DATASETS).map(async ([target, dataset]) => {
+      const save = (/** @type {Result} */ result) =>
+        saveResult(env, { target, check: SERVER_ERRORS_CHECK, result, by: "sweep", at: now.toISOString() });
+      const excepted = await exceptionFor(env, target);
+      if (excepted !== null) return save({ status: "skipped", reason: excepted, link: null });
       const result = await check(env, dataset, now, timeoutMs);
       const saved = await env.DB.prepare("SELECT status, reason FROM results WHERE target = ?1 AND check_id = ?2")
         .bind(target, SERVER_ERRORS_CHECK)
         .first();
-      // The figures move every sweep, and a changed reason alerts again, so a lasting failure keeps its first one.
-      if (result.status === "fail" && saved?.status === "fail") result.reason = String(saved.reason);
-      return saveResult(env, { target, check: SERVER_ERRORS_CHECK, result, by: "sweep", at: now.toISOString() });
+      // A failure stands, with its first figures, until a read shows it's over: anything else would alert twice for one
+      // problem, or never say it had ended.
+      if (saved?.status === "fail" && result.status !== "pass")
+        return save({ status: "fail", reason: String(saved.reason), link: null });
+      return save(result);
     }),
   );
 }

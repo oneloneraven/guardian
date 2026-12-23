@@ -175,6 +175,16 @@ test('with no standard pinned every result is Unknown "No standard pinned"', asy
   for (const result of results) expect(result).toEqual({ status: "unknown", reason: "No standard pinned" });
 });
 
+test("with no standard pinned a sweep leaves the server error check's result alone", async () => {
+  await env.DB.prepare(
+    `INSERT INTO results (target, check_id, status, reason, checked_at, changed_at, changed_by)
+     VALUES ('engage', 'server-errors', 'fail', 'twelve', 'now', 'now', 'sweep')`,
+  ).run();
+  await sweep(env, "sweep", { readerFor: async () => fakeReader(routes(["engage"])) });
+  const row = await env.DB.prepare("SELECT status, reason FROM results WHERE check_id = 'server-errors'").first();
+  expect(row).toEqual({ status: "fail", reason: "twelve" });
+});
+
 test("a repository GitHub lists that Guardian hasn't seen is added with no expected visibility", async () => {
   await pinStandard();
   await sweep(env, "sweep", { readerFor: async () => fakeReader(routes(["newcomer"])) });

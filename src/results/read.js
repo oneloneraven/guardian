@@ -38,6 +38,7 @@ export async function loadTitles(env) {
     ["audit-log", "Cloudflare audit log"],
     ["mints-read", "Coraxia mints"],
     ["check-alerts", "Check alerts"],
+    ["server-errors", "Server error check"],
   ]);
   /** @type {Map<string, string>} */
   const steps = new Map();

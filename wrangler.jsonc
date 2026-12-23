@@ -30,6 +30,7 @@
   "env": {
     "production": {
       "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "guardian_requests" }],
+      "analytics": { "binding": "ANALYTICS_SQL" },
       "vars": {
         "APP_ENV": "production",
         "ACCESS_TEAM_DOMAIN": "ravendarque.cloudflareaccess.com",

@@ -27,6 +27,7 @@ const SHORT = {
   ruleset: "Ruleset",
   "secrets-known": "Secrets",
   "security-features": "Security",
+  "server-errors": "Errors",
   "tag-ruleset-enforced": "Tags",
   visibility: "Visibility",
   "webhooks-none": "Hooks",

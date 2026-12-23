@@ -43,3 +43,10 @@ test("every environment, previews included, writes request metrics to guardian_r
     expect(env.analytics_engine_datasets, name).toEqual([{ binding: "REQUESTS", dataset: "guardian_requests" }]);
   }
 });
+
+test("only production can query the account's analytics", () => {
+  expect(config.env.production.analytics).toEqual({ binding: "ANALYTICS_SQL" });
+  for (const [name, env] of Object.entries({ ...environments, previews: config.env.preview.previews })) {
+    if (name !== "production") expect(env.analytics, name).toBeUndefined();
+  }
+});

@@ -77,7 +77,9 @@ test("it asks each product's dataset for the last hour of production requests, h
     Object.values(REQUEST_DATASETS).sort(),
   );
   for (const { query, params } of asked) {
-    expect(query).toContain("index1 = 'production' AND blob1 != '/api/health'");
+    expect(query).toContain(
+      "index1 = 'production' AND blob1 NOT IN ('/api/health', '/-/api/health', '/-/api/health/ready')",
+    );
     expect(params).toEqual({ since: "2026-12-23T13:15:00.000Z" });
   }
 });
@@ -98,7 +100,7 @@ test.each([
     status: "unknown",
     reason: "Couldn't read its request figures from Cloudflare",
   });
-  expect(transitions.filter(({ status }) => status === "pass")).toHaveLength(5);
+  expect(transitions.filter(({ status }) => status === "pass")).toHaveLength(Object.keys(REQUEST_DATASETS).length - 1);
   expect(JSON.stringify(log.mock.calls)).not.toContain("secret detail");
 });
 
@@ -127,5 +129,5 @@ test("an exception skips the check for its product only", async () => {
   ).run();
   const transitions = await watchServerErrors(counts(80, 12), NOW);
   expect(engageIn(transitions)).toMatchObject({ status: "skipped", reason: "Load test" });
-  expect(transitions.filter(({ status }) => status === "pass")).toHaveLength(5);
+  expect(transitions.filter(({ status }) => status === "pass")).toHaveLength(Object.keys(REQUEST_DATASETS).length - 1);
 });

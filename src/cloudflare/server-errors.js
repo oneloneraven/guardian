@@ -12,6 +12,7 @@ export const SERVER_ERRORS_CHECK = "server-errors";
 /** Each repository whose production Worker records its requests, with the dataset it writes to. */
 export const REQUEST_DATASETS = {
   "beyond-borders": "beyond_borders_requests",
+  "climbing-logbook": "climbing_logbook_requests",
   coraxia: "coraxia_requests",
   "deaftly-website": "deaftly_requests",
   engage: "engage_requests",
@@ -60,7 +61,7 @@ async function within(promise, ms) {
 async function countRequests(sql, dataset, now, timeoutMs) {
   const answer = await within(
     sql.query({
-      query: `SELECT COUNT(*) AS requests, countIf(double1 >= 500) AS errors FROM events.analyticsEngine.${dataset} WHERE index1 = 'production' AND blob1 != '/api/health' AND timestamp >= $since`,
+      query: `SELECT COUNT(*) AS requests, countIf(double1 >= 500) AS errors FROM events.analyticsEngine.${dataset} WHERE index1 = 'production' AND blob1 NOT IN ('/api/health', '/-/api/health', '/-/api/health/ready') AND timestamp >= $since`,
       params: { since: new Date(now.getTime() - HOUR_MS).toISOString() },
     }),
     timeoutMs,

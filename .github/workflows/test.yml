@@ -32,12 +32,21 @@ jobs:
 
   test:
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-node-pnpm
       - run: pnpm test:coverage
+      - name: Show which code the tests don't run
+        continue-on-error: true
+        uses: $/.github/actions/coverage-summary
+        with:
+          report: coverage/lcov.info
 
   scope:
     runs-on: ubuntu-26.04

@@ -30,7 +30,9 @@ function fakes(overrides = {}) {
         calls.push(`sweep:${by}`);
         return { checked: 1, unknown: null, transitions };
       },
+      watchServerErrors: async () => [],
       raiseFor: async (/** @type {unknown} */ _env, /** @type {any[]} */ list) => {
+        if (list.length === 0) return 0;
         calls.push("raise");
         raised.push(...list);
         return list.length;
@@ -289,4 +291,35 @@ test("each sweep reports whether check alerts are on, and raises its change", as
   const quiet = fakes({ reportAlerting: async () => void quiet.calls.push("alerting") });
   await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, quiet.deps);
   expect(quiet.calls).not.toContain("alerting");
+});
+
+test("a sweep checks for server errors and raises what it finds, and other runs don't", async () => {
+  const found = { target: "engage", check: "server-errors", status: "fail" };
+  let checked = 0;
+  const watchServerErrors = async () => {
+    checked++;
+    return /** @type {any} */ ([found]);
+  };
+  const sweeping = fakes({ watchServerErrors });
+  await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(15) }, ctx, sweeping.deps);
+  expect(checked).toBe(1);
+  expect(sweeping.raised).toContainEqual(found);
+  await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(20) }, ctx, fakes({ watchServerErrors }).deps);
+  expect(checked).toBe(1);
+});
+
+test("a sweep that throws leaves the server error results alone, so Engage can tell the sweep has stopped", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let checked = 0;
+  const { deps } = fakes({
+    sweep: async () => {
+      throw new Error("boom");
+    },
+    watchServerErrors: async () => {
+      checked++;
+      return [];
+    },
+  });
+  await runScheduled(env, { cron: EVERY_FIVE, scheduledTime: at(15) }, ctx, deps);
+  expect(checked).toBe(0);
 });

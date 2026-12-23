@@ -15,6 +15,7 @@ export async function raiseFor(env, transitions) {
     ["audit-log", "Cloudflare audit log"],
     ["mints-read", "Coraxia mints"],
     ["check-alerts", "Check alerts"],
+    ["server-errors", "Server error check"],
   ]);
   if ("standard" in loaded) {
     for (const check of /** @type {{ id: string, title?: string }[]} */ (loaded.standard.checks ?? [])) {

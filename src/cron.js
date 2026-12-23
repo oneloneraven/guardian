@@ -2,6 +2,7 @@ import { log } from "./lib/log.js";
 import { deliverPending, pruneAlerts, reportAlerting } from "./alerts/outbox.js";
 import { raiseFor } from "./alerts/raise-for.js";
 import { sweep } from "./checks/run.js";
+import { watchServerErrors } from "./cloudflare/server-errors.js";
 import { watchAudit } from "./cloudflare/watch.js";
 import { runMintChecks } from "./coraxia/checks.js";
 import { watchMints } from "./coraxia/mints.js";
@@ -10,13 +11,14 @@ import { pruneEvents } from "./results/store.js";
 import { retryUnnotified } from "./settings/store.js";
 
 /**
- * @typedef {Parameters<typeof sweep>[0] & Parameters<typeof retryUnnotified>[0] & Parameters<typeof watchAudit>[0] & Parameters<typeof watchMints>[0] & Parameters<typeof runMintChecks>[0] & Parameters<typeof pingHeartbeat>[0]} CronEnv
+ * @typedef {Parameters<typeof sweep>[0] & Parameters<typeof retryUnnotified>[0] & Parameters<typeof watchAudit>[0] & Parameters<typeof watchMints>[0] & Parameters<typeof runMintChecks>[0] & Parameters<typeof watchServerErrors>[0] & Parameters<typeof pingHeartbeat>[0]} CronEnv
  * @typedef {{
  *   retryUnnotified: typeof retryUnnotified,
  *   watchMints: typeof watchMints,
  *   watchAudit: typeof watchAudit,
  *   runMintChecks: typeof runMintChecks,
  *   sweep: typeof sweep,
+ *   watchServerErrors: typeof watchServerErrors,
  *   raiseFor: typeof raiseFor,
  *   pruneEvents: typeof pruneEvents,
  *   pruneAlerts: typeof pruneAlerts,
@@ -37,6 +39,7 @@ const REAL = {
   watchAudit,
   runMintChecks,
   sweep,
+  watchServerErrors,
   raiseFor,
   pruneEvents,
   pruneAlerts,
@@ -82,7 +85,12 @@ export async function runScheduled(env, { cron, scheduledTime }, _ctx, overrides
   if (mintsConfigured) await attempt(env, "mint_checks", () => deps.runMintChecks(env, now, { mintsRead }));
   if (sweeping) {
     const outcome = await attempt(env, "sweep", () => deps.sweep(env, daily ? "daily" : "sweep"));
-    if (outcome) await attempt(env, "alerts_raise", () => deps.raiseFor(env, outcome.transitions));
+    if (outcome) {
+      await attempt(env, "alerts_raise", () => deps.raiseFor(env, outcome.transitions));
+      // Engage tells that the sweep has stopped from its repositories' newest result, so this one stops with it.
+      const errors = await attempt(env, "server_errors", () => deps.watchServerErrors(env, now));
+      if (errors) await attempt(env, "alerts_raise", () => deps.raiseFor(env, errors));
+    }
     const alerting = await attempt(env, "alerting_report", () => deps.reportAlerting(env, now.toISOString()));
     if (alerting) await attempt(env, "alerts_raise", () => deps.raiseFor(env, [alerting]));
   }

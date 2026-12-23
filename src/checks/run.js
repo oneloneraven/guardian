@@ -1,3 +1,4 @@
+import { SERVER_ERRORS_CHECK } from "../cloudflare/server-errors.js";
 import { GithubUnavailable, installationToken } from "../github/app.js";
 import { reader as githubReader, ReadError } from "../github/reader.js";
 import { saveResult } from "../results/store.js";
@@ -60,7 +61,9 @@ async function checkList(env, standard, scope, target) {
       .filter((/** @type {any} */ check) => check.group === "security" && check.scope === scope)
       .map((/** @type {any} */ check) => ({ id: check.id, kind: check.kind }));
   } else {
-    const { results } = await env.DB.prepare("SELECT check_id FROM results WHERE target = ?1").bind(target).all();
+    const { results } = await env.DB.prepare("SELECT check_id FROM results WHERE target = ?1 AND check_id != ?2")
+      .bind(target, SERVER_ERRORS_CHECK)
+      .all();
     checks = results.map(row => ({ id: String(row.check_id), kind: null }));
   }
   if (scope === "repository" && !checks.some(check => check.id === RECORD_CHECK)) {

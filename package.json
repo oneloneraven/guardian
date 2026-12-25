@@ -34,6 +34,6 @@
     "wrangler": "^4.176.0"
   },
   "dependencies": {
-    "@oneloneraven/core-suite-ui": "0.6.0"
+    "@oneloneraven/core-suite-ui": "1.0.1"
   }
 }

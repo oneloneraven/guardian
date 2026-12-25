@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
-    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@vitest/coverage-v8": "^5.1.2",
     "@wdio/cli": "^10.1.0",
     "@wdio/globals": "^10.1.0",
@@ -28,10 +28,10 @@
     "@wdio/spec-reporter": "^10.1.0",
     "axe-core": "^4.14.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2",
     "webdriverio": "^10.1.0",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@oneloneraven/core-suite-ui": "0.6.0"

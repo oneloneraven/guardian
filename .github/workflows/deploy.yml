@@ -23,7 +23,7 @@ jobs:
       packages: read
     steps:
       - name: Get a Cloudflare credential
-        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@f60435e707d96035bb6bed04bdc408d1e382e04f # v0.17.5
+        uses: oneloneraven/coraxia/.github/actions/cloudflare-credential@645aca48169e1236039eebf2c91772184e45bd39 # v0.17.8
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

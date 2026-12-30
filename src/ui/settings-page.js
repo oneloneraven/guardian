@@ -3,6 +3,7 @@ import { checkOptions, repositoryOptions, targetOptions } from "./choices.js";
 import { emptyState, panel, table } from "./components.js";
 import { h } from "./dom.js";
 import { eventsView, resultsView } from "./results-page.js";
+import { readLink } from "./link.js";
 import { failingCount, sweepLine } from "./shell.js";
 import { goTo, renderTabs } from "./tabs.js";
 import { checkException, checkPin, checkToken, describeChange, diffRecords, parseNames } from "./validate.js";
@@ -421,6 +422,11 @@ export function waitingRecords(page) {
  */
 export function reviewRecord(name) {
   goTo("repositories");
+  showRecord(name);
+}
+
+/** @param {string} name */
+function showRecord(name) {
   const row = document.querySelector(`tr[data-repository="${CSS.escape(name)}"]`);
   if (!row) return;
   row.scrollIntoView({ block: "center" });
@@ -688,10 +694,56 @@ function auditSection(page) {
 }
 
 /**
+ * Chooses the exception's target and check, ready for a reason.
+ * @param {string} target
+ * @param {string} check
+ */
+function fillException(target, check) {
+  for (const [id, value] of [
+    ["exception-target", target],
+    ["exception-check", check],
+  ]) {
+    /** @type {HTMLInputElement | HTMLSelectElement} */ (document.getElementById(id)).value = value;
+  }
+}
+
+const focusReason = () => document.getElementById("exception-reason")?.focus();
+
+/**
+ * Adds Apps to the list in the form, for the owner to save.
+ * @param {string[]} apps
+ */
+function fillApps(apps) {
+  const field = /** @type {HTMLTextAreaElement} */ (document.getElementById("apps-values"));
+  const listed = field.value.split(/[\s,]+/).filter(Boolean);
+  const added = apps.filter(app => !listed.includes(app));
+  field.value = [...listed, ...added].join(", ");
+  const status = document.querySelector("#owners-and-apps .saved");
+  if (status && added.length > 0)
+    status.textContent = `Added ${added.join(", ")} to the list below. Save Apps to allow ${added.length === 1 ? "it" : "them"}.`;
+  field.scrollIntoView({ block: "center" });
+  field.focus();
+}
+
+/** @param {import("./link.js").Link} link */
+function followLink(link) {
+  if (link.view === "overview") {
+    const pressed = document.querySelector('#results .cs-check[aria-pressed="true"]');
+    pressed?.scrollIntoView({ block: "center", inline: "center" });
+    /** @type {HTMLElement | null} */ (pressed)?.focus();
+  } else if (link.view === "repositories") showRecord(link.record);
+  else if (link.view === "exceptions") {
+    fillException(link.target, link.check);
+    focusReason();
+  } else fillApps(link.apps);
+}
+
+/**
  * @param {ReturnType<typeof import("./shell.js").renderShell>} shell
  * @param {Page} page
+ * @param {{ follow?: boolean }} [options] whether to fill in what the address asks for, as on first load
  */
-export function renderSettings(shell, page) {
+export function renderSettings(shell, page, { follow = false } = {}) {
   shell.update({ links: page.settings.links, sweep: sweepLine(page.results, page.settings.standard) });
   /**
    * Opens Exceptions with the result's target and check chosen, ready for a reason.
@@ -699,16 +751,12 @@ export function renderSettings(shell, page) {
    * @param {string} check
    */
   const addException = (target, check) => {
-    for (const [id, value] of [
-      ["exception-target", target],
-      ["exception-check", check],
-    ]) {
-      /** @type {HTMLInputElement | HTMLSelectElement} */ (document.getElementById(id)).value = value;
-    }
+    fillException(target, check);
     goTo("exceptions");
-    document.getElementById("exception-reason")?.focus();
+    focusReason();
   };
-  const results = resultsView(page, { addException, reviewRecord });
+  const link = readLink(location.search, page);
+  const results = resultsView(page, { addException, reviewRecord }, link?.view === "overview" ? link : null);
   shell.main.replaceChildren(
     ...renderTabs(
       [
@@ -746,6 +794,8 @@ export function renderSettings(shell, page) {
         { id: "audit", label: "Audit", content: [auditSection(page)] },
       ],
       shell,
+      link?.view,
     ),
   );
+  if (follow && link && !location.hash) followLink(link);
 }

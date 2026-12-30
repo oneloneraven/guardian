@@ -82,7 +82,10 @@ test("lists every result with the pinned version", async () => {
     reason: "A key",
     link: "https://example.test/x",
     checkedAt: "2026-11-28T10:00:00.000Z",
+    fix: { kind: "github", path: "/?open=result&target=engage&check=deploy-keys" },
+    exceptionPath: "/?open=exception&target=engage&check=deploy-keys",
   });
+  expect(body.results[1]).toMatchObject({ fix: null, exceptionPath: null });
   expect(body.results[1].title).toBe("Cloudflare audit log");
 });
 
@@ -158,6 +161,8 @@ test("no exception reasons or settings leak", async () => {
   expect(Object.keys(one.results[0]).sort()).toEqual([
     "check",
     "checkedAt",
+    "exceptionPath",
+    "fix",
     "link",
     "reason",
     "status",

@@ -37,7 +37,7 @@ async function load(section, message) {
       getResults().catch(() => null),
       getEvents().catch(() => null),
     ]);
-    renderSettings(shell, { settings, results, events, reload: load });
+    renderSettings(shell, { settings, results, events, reload: load }, { follow: !section });
     if (section && message) {
       const target = root.querySelector(`#${section}`);
       const status = target?.querySelector(".saved");

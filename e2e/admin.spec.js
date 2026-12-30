@@ -788,3 +788,72 @@ describe("admin page", () => {
     await expect(row.$(".cs-error")).toHaveText("Couldn't read the record from GitHub: try again in a minute.");
   });
 });
+
+describe("an address from Engage", () => {
+  const saving = async (path, method) => {
+    const mock = await browser.mock(api(path), { method });
+    await mock.respond({}, { statusCode: 200, headers: { "Content-Type": "application/json" } });
+    return mock;
+  };
+
+  it("opens a result, and still does after a reload", async () => {
+    await mockPage();
+    await browser.url("/?open=result&target=organisation&check=org-2fa");
+    for (let load = 0; load < 2; load += 1) {
+      const side = $("#panel-overview .cs-side");
+      await expect(side).toHaveText(expect.stringContaining("GitHub didn't show whether two-factor is required"));
+      await browser.refresh();
+    }
+  });
+
+  it("opens a new exception with its target and check chosen, and saves nothing", async () => {
+    const save = await saving("/api/exceptions", "post");
+    await mockPage();
+    await browser.url("/?open=exception&target=engage&check=deploy-keys");
+    await $("#panel-exceptions").waitForDisplayed();
+    await expect($("#exception-target")).toHaveValue("engage");
+    await expect($("#exception-check")).toHaveValue("deploy-keys");
+    await expect($("#exception-reason")).toBeFocused();
+    expect(save.calls).toHaveLength(0);
+  });
+
+  it("opens a record with its changes shown, and accepts nothing", async () => {
+    const save = await saving("/api/repositories/engage/record", "put");
+    await mockPage({ results: WAITING });
+    const get = await browser.mock(api("/api/repositories/engage/record"), { method: "get" });
+    await get.respond(RECORDS, { statusCode: 200, headers: { "Content-Type": "application/json" } });
+    await browser.url("/?open=record&target=engage");
+    await $("#panel-repositories").waitForDisplayed();
+    await expect($('tr[data-repository="engage"] .record-detail')).toHaveText(
+      expect.stringContaining("Flags: beta: false → true"),
+    );
+    expect(save.calls).toHaveLength(0);
+  });
+
+  it("adds an App to the allowed list for the owner to save, and saves nothing", async () => {
+    const save = await saving("/api/apps", "put");
+    const found = { ...RESULTS[0], target: "organisation", check: "org-apps", reason: "App `new-app` is installed" };
+    await mockPage({ results: [...RESULTS, found] });
+    await browser.url("/?open=apps&app=new-app&app=not-installed");
+    await $("#panel-settings").waitForDisplayed();
+    await expect($("#apps-values")).toHaveValue("engage, guardian, new-app");
+    await expect($("#owners-and-apps .saved")).toHaveText(expect.stringContaining("Save Apps to allow it"));
+    expect(save.calls).toHaveLength(0);
+  });
+
+  it("naming something unknown opens the normal page", async () => {
+    await mockPage();
+    await browser.url("/?open=exception&target=nope&check=nope");
+    await $("#panel-overview").waitForDisplayed();
+    await expect($("#nav-overview")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("leaves the navigation working", async () => {
+    await mockPage();
+    await browser.url("/?open=exception&target=engage&check=deploy-keys");
+    await $("#panel-exceptions").waitForDisplayed();
+    await openTab("audit");
+    await browser.refresh();
+    await expect($("#panel-audit")).toBeDisplayed();
+  });
+});

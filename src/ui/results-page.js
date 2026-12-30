@@ -37,9 +37,10 @@ const stateClass = status => STATE_CLASS[/** @type {keyof typeof STATE_CLASS} */
  * The Results view: every target against every check, with the chosen result's detail beside it.
  * @param {{ results: Result[] | null }} page
  * @param {{ addException: (target: string, check: string) => void, reviewRecord: (target: string) => void }} actions
+ * @param {{ target: string, check: string } | null} [wanted] the result to open on, instead of the first problem
  * @returns {View}
  */
-export function resultsView({ results }, { addException, reviewRecord }) {
+export function resultsView({ results }, { addException, reviewRecord }, wanted = null) {
   if (!results) {
     return {
       header: [],
@@ -219,8 +220,9 @@ export function resultsView({ results }, { addException, reviewRecord }) {
     toggles.set(key, h("button", { type: "button", "aria-pressed": "false", onclick: () => apply(key) }, label));
   }
 
-  const problem = firstProblem(results);
-  const initial = defaultFilter(results);
+  const asked = wanted && results.find(({ target, check }) => target === wanted.target && check === wanted.check);
+  const problem = asked || firstProblem(results);
+  const initial = asked?.status === "pass" || asked?.status === "skipped" ? "all" : defaultFilter(results);
   apply(initial);
   const first = problem ? buttons.get(`${problem.target}/${problem.check}`) : undefined;
   const firstCheck = problem ? checks.find(check => check.id === problem.check) : undefined;

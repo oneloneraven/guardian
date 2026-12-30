@@ -30,11 +30,12 @@ export const goTo = id => open?.(id);
  * The left navigation's items, and a panel for each view. The selected view lives in the URL hash, so reload and the back button keep it.
  * @param {View[]} views
  * @param {{ nav: HTMLElement, closeMenu: () => void }} shell
+ * @param {string} [start] the view to open when the hash doesn't name one
  * @returns {HTMLElement[]} the panels, for the main area
  */
-export function renderTabs(views, { nav, closeMenu }) {
+export function renderTabs(views, { nav, closeMenu }, start) {
   const ids = views.map(view => view.id);
-  const first = ids[0];
+  const first = start ?? ids[0];
   /** @type {Map<string, { link: HTMLAnchorElement, panel: HTMLElement }>} */
   const parts = new Map();
   const select = (/** @type {string} */ id) => {

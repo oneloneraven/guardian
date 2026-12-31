@@ -364,6 +364,31 @@ describe("admin page", () => {
     );
   });
 
+  it("asks for the name a check can allow, and says when an exception turns the whole check off", async () => {
+    await mockPage();
+    const post = await browser.mock(api("/api/exceptions"), { method: "post" });
+    await post.respond({ ok: true }, { statusCode: 201 });
+    await browser.url("/#tab=exceptions");
+    await $("#exception-target").waitForExist();
+    const check = $("#exception-check");
+    const match = $("#exception-match");
+    const label = $('label[for="exception-match"]');
+    await check.selectByAttribute("value", "secrets-known");
+    await expect(label).toHaveText("Secret to allow");
+    await expect($("#exception-match-hint")).toHaveText("Leave it blank to turn the whole check off.");
+    await match.setValue("OLD_TOKEN");
+    await check.selectByAttribute("value", "visibility");
+    await expect(match).not.toBeDisplayed();
+    await expect($("#exception [role=status]")).toHaveText(expect.stringContaining("turns the whole check off"));
+    await $("#exception-target").selectByAttribute("value", "engage");
+    await $("#exception-reason").setValue("Not needed");
+    await $("#exception").$("button=Add exception").click();
+    await expect($("#exceptions .saved")).toHaveText("Exception added.");
+    expect(post.calls[0].postData).toBe(
+      JSON.stringify({ target: "engage", check: "visibility", reason: "Not needed" }),
+    );
+  });
+
   it("asks for a target and a check when none is chosen, and sends nothing", async () => {
     await mockPage();
     const post = await browser.mock(api("/api/exceptions"), { method: "post" });
@@ -813,6 +838,7 @@ describe("an address from Engage", () => {
     await $("#panel-exceptions").waitForDisplayed();
     await expect($("#exception-target")).toHaveValue("engage");
     await expect($("#exception-check")).toHaveValue("deploy-keys");
+    await expect($('label[for="exception-match"]')).toHaveText("Deploy key to allow");
     await expect($("#exception-reason")).toBeFocused();
     expect(save.calls).toHaveLength(0);
   });

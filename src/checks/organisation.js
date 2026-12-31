@@ -42,7 +42,8 @@ const members = kind("/people", async (ctx, out) => {
   if ("unreadable" in everyone) unreadables.push(everyone.unreadable);
   else {
     for (const { login } of everyone.items) {
-      if (!owners.has(String(login).toLowerCase())) problems.push(`\`${login}\` is a member but not an owner`);
+      if (!owners.has(String(login).toLowerCase()) && ctx.exempt(String(login)) === null)
+        problems.push(`\`${login}\` is a member but not an owner`);
     }
   }
   if ("unreadable" in admins) unreadables.push(admins.unreadable);
@@ -55,6 +56,7 @@ const members = kind("/people", async (ctx, out) => {
   if ("unreadable" in invitations) unreadables.push(invitations.unreadable);
   else {
     for (const invitation of invitations.items) {
+      if (invitation.login && ctx.exempt(invitation.login) !== null) continue;
       problems.push(invitation.login ? `\`${invitation.login}\` is invited` : "An email invitation is pending");
     }
   }
@@ -81,7 +83,7 @@ const apps = kind("/settings/installations", async (ctx, out) => {
     ...ctx.apps,
   ]);
   const problems = found.items
-    .filter(installation => !allowed.has(String(installation.app_slug).toLowerCase()))
+    .filter(({ app_slug: slug }) => !allowed.has(String(slug).toLowerCase()) && ctx.exempt(String(slug)) === null)
     .map(installation => `App \`${installation.app_slug}\` is installed`);
   return settle(out, problems, [], "Only expected Apps are installed");
 });
@@ -90,16 +92,13 @@ const webhooks = kind("/settings/hooks", async (ctx, out) => {
   const hooks = await list(ctx.read, `/orgs/${ctx.org}/hooks`, "the organisation webhooks", "Webhooks read");
   if ("unreadable" in hooks) return out.unknown(hooks.unreadable);
   if (hooks.items.length === 0) return out.pass("No organisation webhooks");
-  return out.fail(
-    hooks.items
-      .map(hook => {
-        const host = hookHost(hook);
-        return host
-          ? `Organisation webhook to \`${host}\` added`
-          : "Organisation webhook with an unreadable address added";
-      })
-      .join("; "),
-  );
+  const problems = hooks.items
+    .map(hookHost)
+    .filter(host => host === null || ctx.exempt(host) === null)
+    .map(host =>
+      host ? `Organisation webhook to \`${host}\` added` : "Organisation webhook with an unreadable address added",
+    );
+  return settle(out, problems, [], "Every organisation webhook is expected");
 });
 
 const secrets = kind("/settings/secrets/actions", async (ctx, out) => {

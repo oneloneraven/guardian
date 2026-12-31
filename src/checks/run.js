@@ -116,11 +116,11 @@ async function runCheck(check, kinds, ctx, exceptions) {
   if (skip) return { status: "skipped", reason: skip.reason, link: null };
   const run = check.kind ? kinds[check.kind] : undefined;
   if (!run) return unknown(`Guardian doesn't know the check kind \`${check.kind}\``);
-  const matched = mine.filter(exception => exception.match !== null);
+  const reasons = new Map(mine.map(({ match, reason }) => [match?.toLowerCase(), reason]));
   try {
     return await run({
       ...ctx,
-      exempt: (/** @type {string} */ match) => matched.find(e => e.match === match)?.reason ?? null,
+      exempt: (/** @type {string} */ match) => reasons.get(match.toLowerCase()) ?? null,
     });
   } catch {
     return unknown("The check couldn't run");

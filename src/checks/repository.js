@@ -175,6 +175,7 @@ const visibility = kind("/settings", async (ctx, out) => {
 
 const collaborators = kind("/settings/access", async (ctx, out) => {
   const owners = new Set(ctx.owners.map(owner => owner.toLowerCase()));
+  const allowed = (/** @type {unknown} */ name) => typeof name === "string" && ctx.exempt(name) !== null;
   const base = `/repos/${ctx.repo}`;
   const [direct, teams, invitations] = await Promise.all([
     list(ctx.read, `${base}/collaborators?affiliation=direct`, "the collaborators", "Metadata read"),
@@ -186,9 +187,15 @@ const collaborators = kind("/settings/access", async (ctx, out) => {
   /** @type {string[]} */
   const unreadables = [];
   for (const [listing, describe] of /** @type {[Listing, (item: any) => string | null][]} */ ([
-    [direct, item => (owners.has(String(item.login).toLowerCase()) ? null : `\`${item.login}\` is a collaborator`)],
-    [teams, item => `team \`${item.slug}\` has access`],
-    [invitations, item => `\`${item.invitee?.login}\` is invited`],
+    [
+      direct,
+      item =>
+        owners.has(String(item.login).toLowerCase()) || allowed(item.login)
+          ? null
+          : `\`${item.login}\` is a collaborator`,
+    ],
+    [teams, item => (allowed(item.slug) ? null : `team \`${item.slug}\` has access`)],
+    [invitations, item => (allowed(item.invitee?.login) ? null : `\`${item.invitee?.login}\` is invited`)],
   ])) {
     if ("unreadable" in listing) unreadables.push(listing.unreadable);
     else problems.push(...listing.items.map(describe).filter(problem => problem !== null));
@@ -200,21 +207,21 @@ const deployKeys = kind("/settings/keys", async (ctx, out) => {
   const keys = await list(ctx.read, `/repos/${ctx.repo}/keys`, "the deploy keys", "Administration read");
   if ("unreadable" in keys) return out.unknown(keys.unreadable);
   if (keys.items.length === 0) return out.pass("No deploy keys");
-  return out.fail(keys.items.map(key => `Deploy key \`${key.title}\` added`).join("; "));
+  const problems = keys.items
+    .filter(key => ctx.exempt(String(key.title)) === null)
+    .map(key => `Deploy key \`${key.title}\` added`);
+  return settle(out, problems, [], "Every deploy key is expected");
 });
 
 const webhooks = kind("/settings/hooks", async (ctx, out) => {
   const hooks = await list(ctx.read, `/repos/${ctx.repo}/hooks`, "the webhooks", "Webhooks read");
   if ("unreadable" in hooks) return out.unknown(hooks.unreadable);
   if (hooks.items.length === 0) return out.pass("No webhooks");
-  return out.fail(
-    hooks.items
-      .map(hook => {
-        const host = hookHost(hook);
-        return host ? `Webhook to \`${host}\` added` : "Webhook with an unreadable address added";
-      })
-      .join("; "),
-  );
+  const problems = hooks.items
+    .map(hookHost)
+    .filter(host => host === null || ctx.exempt(host) === null)
+    .map(host => (host ? `Webhook to \`${host}\` added` : "Webhook with an unreadable address added"));
+  return settle(out, problems, [], "Every webhook is expected");
 });
 
 const securityFeatures = expectingKind("/settings/security_analysis", async (ctx, out, expected) => {
@@ -267,7 +274,10 @@ const environments = expectingKind("/settings/environments", async (ctx, out, ex
   const unreadables = [];
   const names = new Set(found.items.map(environment => environment.name));
   for (const environment of found.items) {
-    if (!expected.environments.some(wanted => wanted.name === environment.name)) {
+    if (
+      !expected.environments.some(wanted => wanted.name === environment.name) &&
+      ctx.exempt(environment.name) === null
+    ) {
       problems.push(`Unexpected environment \`${environment.name}\``);
     }
   }

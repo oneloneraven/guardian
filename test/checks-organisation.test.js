@@ -237,3 +237,25 @@ test("org-settings is Unknown naming a setting GitHub didn't show, but a mismatc
   );
   expect(both.status).toBe("fail");
 });
+
+test("an exception for one App, member, invitation or webhook allows only that one", async () => {
+  const exempt = (/** @type {string} */ name) =>
+    ["new-app", "helper", "guest", "ci.example.test"].includes(name) ? "Expected" : null;
+  const read = stubReader({
+    [`/orgs/${O}/installations`]: ok({ installations: [{ app_slug: "new-app" }, { app_slug: "stray" }] }),
+    [`/orgs/${O}/hooks`]: ok([
+      { config: { url: "https://ci.example.test/x" } },
+      { config: { url: "https://stray.example.test/x" } },
+    ]),
+    ...memberRoutes(
+      [{ login: "raven" }, { login: "helper" }, { login: "stray" }],
+      [{ login: "raven" }],
+      [{ login: "guest" }, { login: null }],
+    ),
+  });
+  const reason = async (/** @type {string} */ kind) =>
+    (await ORGANISATION_KINDS[kind](context({ read, exempt }))).reason;
+  expect(await reason("org-apps")).toBe("App `stray` is installed");
+  expect(await reason("org-webhooks-none")).toBe("Organisation webhook to `stray.example.test` added");
+  expect(await reason("org-members")).toBe("`stray` is a member but not an owner; An email invitation is pending");
+});

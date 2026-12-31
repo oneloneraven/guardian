@@ -501,13 +501,14 @@ function repositoriesSection(page) {
 function exceptionsSection(page) {
   const { exceptions } = page.settings;
   const checks = checkOptions(page.results);
+  const values = page.settings.exceptionValues;
   const list = exceptions.length
     ? table(
         "Exceptions",
         [
           { text: "Check" },
           { text: "Target" },
-          { text: "Only where it matches" },
+          { text: "Allows" },
           { text: "Reason" },
           { text: "Action", class: "cs-actions" },
         ],
@@ -517,7 +518,7 @@ function exceptionsSection(page) {
             { "data-exception": String(exception.id) },
             h("td", null, exception.check),
             h("td", null, exception.target),
-            h("td", { class: exception.match ? null : "muted" }, exception.match ?? "Anywhere"),
+            h("td", { class: exception.match ? null : "muted" }, exception.match ?? "Everything: the check is off"),
             h("td", { class: "wrap" }, exception.reason),
             h(
               "td",
@@ -534,42 +535,53 @@ function exceptionsSection(page) {
         ),
       )
     : emptyState("No exceptions: every check applies everywhere.");
-  return listPanel(
-    "exceptions",
-    "Exceptions",
-    list,
-    addForm(
-      "Add an exception",
-      settingsForm(page, {
-        id: "exception",
-        section: "exceptions",
-        fields: [
-          {
-            name: "target",
-            label: "Repository, or organisation",
-            type: "select",
-            options: targetOptions(page.settings, page.results),
-          },
-          checks
-            ? { name: "check", label: "Check", type: "select", options: checks }
-            : { name: "check", label: "Check", hint: "Its id, such as secrets-known." },
-          { name: "match", label: "Only where it matches (optional)", hint: "Such as a secret's name." },
-          { name: "reason", label: "Reason", type: "textarea" },
-        ],
-        submit: "Add exception",
-        check: values =>
-          checkException({ target: values.target, check: values.check, match: values.match, reason: values.reason }),
-        send: values =>
-          api.addException({
-            target: values.target.trim(),
-            check: values.check.trim(),
-            ...(values.match.trim() && { match: values.match.trim() }),
-            reason: values.reason.trim(),
-          }),
-        saved: "Exception added.",
+  const form = settingsForm(page, {
+    id: "exception",
+    section: "exceptions",
+    fields: [
+      {
+        name: "target",
+        label: "Repository, or organisation",
+        type: "select",
+        options: targetOptions(page.settings, page.results),
+      },
+      checks
+        ? { name: "check", label: "Check", type: "select", options: checks }
+        : { name: "check", label: "Check", hint: "Its id, such as secrets-known." },
+      { name: "match", label: "Name to allow", hint: "Leave it blank to turn the whole check off." },
+      { name: "reason", label: "Reason", type: "textarea" },
+    ],
+    submit: "Add exception",
+    check: values =>
+      checkException({ target: values.target, check: values.check, match: values.match, reason: values.reason }),
+    send: values =>
+      api.addException({
+        target: values.target.trim(),
+        check: values.check.trim(),
+        ...(values.match.trim() && { match: values.match.trim() }),
+        reason: values.reason.trim(),
       }),
-    ),
-  );
+    saved: "Exception added.",
+  });
+  const check = /** @type {HTMLInputElement | HTMLSelectElement} */ (form.querySelector("[name=check]"));
+  const match = /** @type {HTMLInputElement} */ (form.querySelector("[name=match]"));
+  const holder = /** @type {HTMLElement} */ (match.closest(".cs-field"));
+  const label = /** @type {HTMLElement} */ (holder.querySelector("label"));
+  const whole = h("p", { class: "cs-hint", role: "status" });
+  holder.after(whole);
+  /** Asks for a name only when the chosen check can allow one, and says when the exception turns the check off. */
+  const describe = () => {
+    const chosen = check.value.trim();
+    const named = values && Object.hasOwn(values, chosen) ? values[chosen] : null;
+    const unnamed = chosen !== "" && values !== null && named === null;
+    label.textContent = named ? `${named} to allow` : "Name to allow";
+    holder.hidden = unnamed;
+    if (unnamed) match.value = "";
+    whole.textContent = unnamed ? "This turns the whole check off for the repository or organisation chosen." : "";
+  };
+  for (const event of ["input", "change"]) check.addEventListener(event, describe);
+  describe();
+  return listPanel("exceptions", "Exceptions", list, addForm("Add an exception", form));
 }
 
 /** @param {Page} page */
@@ -703,7 +715,9 @@ function fillException(target, check) {
     ["exception-target", target],
     ["exception-check", check],
   ]) {
-    /** @type {HTMLInputElement | HTMLSelectElement} */ (document.getElementById(id)).value = value;
+    const control = /** @type {HTMLInputElement | HTMLSelectElement} */ (document.getElementById(id));
+    control.value = value;
+    control.dispatchEvent(new Event("change"));
   }
 }
 

@@ -579,7 +579,7 @@ function exceptionsSection(page) {
     if (unnamed) match.value = "";
     whole.textContent = unnamed ? "This turns the whole check off for the repository or organisation chosen." : "";
   };
-  check.addEventListener("input", describe);
+  for (const event of ["input", "change"]) check.addEventListener(event, describe);
   describe();
   return listPanel("exceptions", "Exceptions", list, addForm("Add an exception", form));
 }
@@ -717,7 +717,7 @@ function fillException(target, check) {
   ]) {
     const control = /** @type {HTMLInputElement | HTMLSelectElement} */ (document.getElementById(id));
     control.value = value;
-    control.dispatchEvent(new Event("input"));
+    control.dispatchEvent(new Event("change"));
   }
 }
 

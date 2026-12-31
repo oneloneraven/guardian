@@ -284,3 +284,21 @@ test("when GitHub is unavailable every known check is Unknown naming why", async
   );
   for (const result of Object.values(results)) expect(result).toEqual({ status: "unknown", reason });
 });
+
+test("a sweep allows the one thing an exception names, whatever its case, and still fails on the rest", async () => {
+  await pinStandard();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO repositories (name, expected_visibility) VALUES ('guardian', 'public')"),
+    env.DB.prepare(
+      "INSERT INTO exceptions (target, check_id, match, reason) VALUES ('organisation', 'org-apps', 'New-App', 'Expected')",
+    ),
+  ]);
+  const apps = (/** @type {string[]} */ ...slugs) => ({
+    ...routes(),
+    [`/orgs/${O}/installations`]: ok({ installations: slugs.map(app_slug => ({ app_slug })) }),
+  });
+  await sweep(env, "sweep", { readerFor: async () => fakeReader(apps("oneloneraven-board-sync", "new-app", "stray")) });
+  expect((await stored())["organisation/org-apps"]).toEqual({ status: "fail", reason: "App `stray` is installed" });
+  await sweep(env, "sweep", { readerFor: async () => fakeReader(apps("oneloneraven-board-sync", "new-app")) });
+  expect((await stored())["organisation/org-apps"].status).toBe("pass");
+});

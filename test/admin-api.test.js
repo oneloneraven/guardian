@@ -126,6 +126,7 @@ test("GET /api/settings returns every section, empty to start with", async () =>
     links: { engage: null },
     repositories: [],
     exceptions: [],
+    exceptionValues: null,
     tokens: [],
     audit: [],
   });
@@ -634,4 +635,38 @@ test("admin API routes are named by their pattern, never the path", () => {
   expect(adminRouteTemplate("/api/tokens/abc")).toBe("admin /api/tokens/:param");
   expect(adminRouteTemplate("/api/nothing-here")).toBe("admin other");
   expect(adminRouteTemplate("/index.html")).toBe("admin page");
+});
+
+test("an exception's value is refused on a check that can't allow one named thing", async () => {
+  const out = outbound();
+  await send(call("POST", "/api/standard", { version: "v1.18.0", sha256: REAL_SHA }), owner, out.fetchImpl);
+  const add = (/** @type {Record<string, string>} */ body) =>
+    send(call("POST", "/api/exceptions", { target: "engage", reason: "Expected", ...body }), owner, out.fetchImpl);
+  for (const check of ["visibility", "record-accepted", "server-errors"]) {
+    const refused = await add({ check, match: "public" });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toContain("can't allow one named thing");
+    expect((await add({ check })).status).toBe(201);
+  }
+  expect((await add({ check: "environments", match: "release" })).status).toBe(201);
+  const settings = await (await send(call("GET", "/api/settings"))).json();
+  expect(settings.exceptionValues).toEqual({
+    collaborators: "Person or team",
+    "deploy-keys": "Deploy key",
+    environments: "Environment",
+    "org-apps": "App",
+    "org-members": "Member",
+    "org-secrets": "Secret",
+    "org-webhooks": "Webhook's host",
+    "secrets-known": "Secret",
+    webhooks: "Webhook's host",
+  });
+});
+
+test("an exception's value is accepted while there's no standard to check it against", async () => {
+  const response = await send(
+    call("POST", "/api/exceptions", { target: "engage", check: "visibility", match: "public", reason: "x" }),
+  );
+  expect(response.status).toBe(201);
+  expect((await (await send(call("GET", "/api/settings"))).json()).exceptionValues).toBeNull();
 });

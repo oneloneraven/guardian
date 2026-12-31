@@ -1,6 +1,7 @@
 import { log } from "../lib/log.js";
 import { deliverPending } from "../alerts/outbox.js";
 import { raiseFor } from "../alerts/raise-for.js";
+import { exceptionValues } from "../checks/exception-values.js";
 import { parseRecord } from "../checks/expected.js";
 import { checkRepository } from "../checks/run.js";
 import { GithubUnavailable, installationToken } from "../github/app.js";
@@ -137,6 +138,7 @@ export async function readSettings(env) {
     links: { engage: webOrigin(env.ENGAGE_ADMIN_URL) },
     repositories: repositories.results,
     exceptions: exceptions.results,
+    exceptionValues: exceptionValues(loaded),
     tokens: tokens.results.map(token => ({ ...token, changesDns: token.changesDns === 1 })),
     audit: audit.results.map(row => ({
       id: row.id,
@@ -285,6 +287,11 @@ export async function postException({ env, email, fetchImpl }, body) {
   if (!CHECK.test(check)) throw new Invalid("check must be a check id");
   const match = optional(body.match, "match");
   const reason = required(body.reason, "reason");
+  if (match !== null) {
+    const values = exceptionValues(await loadStandard(env));
+    if (values && !Object.hasOwn(values, check))
+      throw new Invalid("This check can't allow one named thing: leave the value out to turn the whole check off");
+  }
   await changeSetting(
     env,
     {

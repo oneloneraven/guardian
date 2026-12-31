@@ -682,3 +682,43 @@ test("the tag check passes on correct visible bypass actors and fails on wrong o
     reason: expect.stringMatching(/bypass actors/),
   });
 });
+
+/** @param {...string} names */
+const allowing = (...names) => ({
+  exempt: (/** @type {string} */ name) => (names.includes(name) ? "Expected" : null),
+});
+
+test("an exception for one environment allows only that one", async () => {
+  const both = stubReader(environmentRoutes({ release: [], stray: [] }));
+  const result = await REPOSITORY_KINDS["environments-match"](context({ read: both, ...allowing("release") }));
+  expect(result).toMatchObject({ status: "fail", reason: "Unexpected environment `stray`" });
+  const one = stubReader(environmentRoutes({ release: [] }));
+  const passed = await REPOSITORY_KINDS["environments-match"](context({ read: one, ...allowing("release") }));
+  expect(passed.status).toBe("pass");
+});
+
+test("an exception for one deploy key, webhook, collaborator or team allows only that one", async () => {
+  const keys = stubReader({ [`/repos/${R}/keys`]: ok([{ title: "build box" }, { title: "stray" }]) });
+  const hooks = stubReader({
+    [`/repos/${R}/hooks`]: ok([
+      { config: { url: "https://ci.example.test/x" } },
+      { config: { url: "https://stray.example.test/x" } },
+      { config: {} },
+    ]),
+  });
+  const people = stubReader({
+    [`/repos/${R}/collaborators?affiliation=direct`]: ok([{ login: "raven" }, { login: "helper" }, { login: "stray" }]),
+    [`/repos/${R}/teams`]: ok([{ slug: "builders" }, { slug: "others" }]),
+    [`/repos/${R}/invitations`]: ok([{ invitee: { login: "guest" } }, { invitee: null }]),
+  });
+  expect((await REPOSITORY_KINDS["deploy-keys-none"](context({ read: keys, ...allowing("build box") }))).reason).toBe(
+    "Deploy key `stray` added",
+  );
+  expect(
+    (await REPOSITORY_KINDS["webhooks-none"](context({ read: hooks, ...allowing("ci.example.test") }))).reason,
+  ).toBe("Webhook to `stray.example.test` added; Webhook with an unreadable address added");
+  const access = await REPOSITORY_KINDS["collaborators-owners-only"](
+    context({ read: people, ...allowing("helper", "builders", "guest", "undefined") }),
+  );
+  expect(access.reason).toBe("`stray` is a collaborator; team `others` has access; `undefined` is invited");
+});

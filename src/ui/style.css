@@ -159,14 +159,12 @@ h2:focus {
   overflow: hidden;
 }
 
-/* The menu button, switcher and last sweep don't all fit the narrowest phones. */
-@media (width < 400px) {
-  .switcher-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+/* The other tool, below the views. */
+.nav-tool {
+  margin-top: 12px;
+}
+
+.nav-tool .cs-mark {
+  width: 16px;
+  height: 16px;
 }

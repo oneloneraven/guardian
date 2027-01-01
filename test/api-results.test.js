@@ -228,3 +228,19 @@ test("serves the results to Engage's service token and 404s unknown paths behind
   expect((await viaWorker("/v1/nothing", token)).status).toBe(404);
   expect((await viaWorker("/v1/results/..%2Fsettings", token)).status).toBe(404);
 });
+
+test("lists each unexpected App by itself, and keeps the others when one is allowed", async () => {
+  const checks = async () => {
+    const body = /** @type {any} */ (await (await routeResults(get("/v1/results"), env)).json());
+    return body.results.map((/** @type {any} */ row) => [row.check, row.status, row.fix?.path ?? null]);
+  };
+  await result("organisation", "org-apps", "fail", "App `one` is installed; App `two` is installed");
+  expect(await checks()).toEqual([
+    ["org-apps:one", "fail", "/?open=apps&app=one"],
+    ["org-apps:two", "fail", "/?open=apps&app=two"],
+  ]);
+  await env.DB.prepare("UPDATE results SET reason = 'App `two` is installed'").run();
+  expect(await checks()).toEqual([["org-apps:two", "fail", "/?open=apps&app=two"]]);
+  await env.DB.prepare("UPDATE results SET status = 'pass', reason = 'Only expected Apps are installed'").run();
+  expect(await checks()).toEqual([["org-apps", "pass", null]]);
+});

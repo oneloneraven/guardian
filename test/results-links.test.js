@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { linksFor } from "../src/results/links.js";
+import { linkedResults, linksFor } from "../src/results/links.js";
 import { readLink } from "../src/ui/link.js";
 import { RESULTS, SETTINGS } from "./fixtures/admin-page.js";
 
@@ -34,6 +34,29 @@ test("unexpected Apps open the allowed Apps form with each one filled in", () =>
   const { fix } = linksFor(result({ target: "organisation", check: "org-apps", reason: RESULTS[2].reason }));
   expect(fix).toEqual({ kind: "allow-app", path: "/?open=apps&app=new-app&app=other-app" });
   expect(open(fix?.path ?? "")).toEqual({ view: "settings", apps: ["new-app", "other-app"] });
+});
+
+test("each unexpected App is a result of its own, with its own button", () => {
+  const both = linkedResults(
+    result({ target: "organisation", check: "org-apps", title: "Apps", reason: RESULTS[2].reason }),
+  );
+  expect(both.map(({ check, title, reason, fix }) => [check, title, reason, fix?.path])).toEqual([
+    ["org-apps:new-app", "Apps (new-app)", "App `new-app` is installed", "/?open=apps&app=new-app"],
+    ["org-apps:other-app", "Apps (other-app)", "App `other-app` is installed", "/?open=apps&app=other-app"],
+  ]);
+  expect(open(both[1].fix?.path ?? "")).toEqual({ view: "settings", apps: ["other-app"] });
+  expect(open(both[1].exceptionPath ?? "")).toEqual({ view: "exceptions", target: "organisation", check: "org-apps" });
+});
+
+test("a result that isn't only unexpected Apps stays whole", () => {
+  for (const over of [
+    { target: "organisation", check: "org-apps", status: "pass", reason: "Only expected Apps are installed" },
+    { target: "organisation", check: "org-apps", reason: "App `new-app` is installed; Something else" },
+    { target: "engage", reason: "App `new-app` is installed" },
+  ]) {
+    const whole = result(over);
+    expect(linkedResults(whole)).toEqual([{ ...whole, ...linksFor(whole) }]);
+  }
 });
 
 test("anything else opens its result, never GitHub, and offers an exception", () => {

@@ -44,7 +44,7 @@ describe("the shell", () => {
   it("keeps the mark sprite rendered so its fire gradient paints", async () => {
     await mockPage();
     await browser.url("/");
-    await $(".cs-switcher-button .cs-mark").waitForExist();
+    await $(".cs-brand .cs-mark").waitForExist();
     const display = await browser.execute(() => {
       const sprite = document.querySelector("#mark-g")?.closest("svg");
       return sprite ? getComputedStyle(sprite).display : "missing";
@@ -53,64 +53,28 @@ describe("the shell", () => {
     await expect(display).not.toBe("missing");
   });
 
-  const switcher = () => $(".cs-switcher-button");
-  const menu = () => $('.cs-switcher [role="menu"]');
-  const focused = () =>
-    browser.execute(
-      () =>
-        document.activeElement?.querySelector(".cs-switcher-name")?.textContent ?? document.activeElement?.className,
-    );
+  const engageLink = () => $(".cs-nav .nav-tool");
 
-  it("has the G mark, a switcher to Engage, and when Guardian last swept and which standard it checked", async () => {
+  it("has the G mark and name, and when Guardian last swept and which standard it checked", async () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
-    await expect(switcher()).toHaveText("Guardian");
-    await expect(menu()).not.toBeDisplayed();
-    await switcher().click();
-    const links = await $$('.cs-switcher [role="menuitem"]').map(async link => [
-      await link.$(".cs-switcher-name").getText(),
-      await link.getAttribute("href"),
-    ]);
-    expect(links).toEqual([
-      ["Engage", SETTINGS.links.engage],
-      ["Guardian", "/"],
-    ]);
+    await expect($(".cs-brand")).toHaveText("Guardian");
     await expect($(".cs-topbar-status-text")).toHaveText("Swept 27 Nov 2026, 10:15 · Standard v1.18.0");
     await expect($(".cs-topbar-status-short")).not.toBeDisplayed();
   });
 
-  it("opens the switcher from the keyboard, moves with the arrows, and closes on Escape, Tab and an outside click", async () => {
+  it("links to Engage below the views", async () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
-    for (const key of ["Enter", "Space", "ArrowDown"]) {
-      await browser.execute(el => el.focus(), await switcher());
-      await browser.keys(key);
-      await expect(menu()).toBeDisplayed();
-      await expect(switcher()).toHaveAttribute("aria-expanded", "true");
-      expect(await focused()).toBe("Engage");
-      await browser.keys("ArrowDown");
-      expect(await focused()).toBe("Guardian");
-      await browser.keys("ArrowDown");
-      expect(await focused()).toBe("Engage");
-      await browser.keys("ArrowUp");
-      expect(await focused()).toBe("Guardian");
-      await browser.keys("Escape");
-      await expect(menu()).not.toBeDisplayed();
-      await expect(switcher()).toHaveAttribute("aria-expanded", "false");
-      expect(await focused()).toBe("cs-switcher-button");
-    }
-    await switcher().click();
-    await browser.keys("Tab");
-    await expect(menu()).not.toBeDisplayed();
-    await switcher().click();
-    await $("#results").click();
-    await expect(menu()).not.toBeDisplayed();
+    await expect(engageLink()).toHaveText("Engage");
+    await expect(engageLink()).toHaveAttribute("href", SETTINGS.links.engage);
+    await expect($(".cs-nav > :last-child")).toHaveElementClass("nav-tool");
   });
 
   for (const width of [375, 360])
-    it(`at ${width}px fits the switcher and the last sweep in the top bar`, async () => {
+    it(`at ${width}px fits the name and the last sweep in the top bar, and the menu links to Engage`, async () => {
       await browser.setViewport({ width, height: 812 });
       try {
         await mockPage();
@@ -119,9 +83,9 @@ describe("the shell", () => {
         const short = $(".cs-topbar-status-short");
         await expect(short).toHaveText("Swept 27 Nov 2026, 10:15");
         expect(await browser.execute(el => el.scrollWidth > el.clientWidth, await short)).toBe(false);
-        await expect(switcher()).toHaveComputedLabel("Guardian");
-        await switcher().click();
-        await expect(menu()).toBeDisplayed();
+        await expect($(".cs-brand")).toHaveText("Guardian");
+        await $(".cs-menu").click();
+        await expect(engageLink()).toBeDisplayed();
         expect(
           await browser.execute(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
         ).toBeLessThanOrEqual(0);
@@ -130,12 +94,11 @@ describe("the shell", () => {
       }
     });
 
-  it("leaves Engage out of the switcher when the server doesn't give its address", async () => {
+  it("leaves Engage out when the server doesn't give its address", async () => {
     await mockPage({ settings: { ...SETTINGS, links: { engage: null } } });
     await browser.url("/");
     await $("#results").waitForExist();
-    await switcher().click();
-    await expect($$('.cs-switcher [role="menuitem"]')).toBeElementsArrayOfSize(1);
+    await expect(engageLink()).not.toBeExisting();
   });
 
   it("says so when nothing has swept and no standard is pinned", async () => {
@@ -168,7 +131,7 @@ describe("admin page", () => {
     await mockPage();
     await browser.url("/");
     await $("#results").waitForExist();
-    const items = await $$(".cs-nav-item .cs-nav-text").map(item => item.getText());
+    const items = await $$(".cs-nav-item:not(.nav-tool) .cs-nav-text").map(item => item.getText());
     expect(items).toEqual(VIEWS.map(([, label]) => label));
     await expect($("#nav-overview")).toHaveAttribute("aria-current", "page");
     await expect($("#nav-tokens")).not.toHaveAttribute("aria-current");

@@ -1,29 +1,9 @@
-import { h, icon } from "./dom.js";
-import { renderSwitcher } from "./switcher.js";
+import { h, icon, mark } from "./dom.js";
 import { when } from "./when.js";
 
 const MENU_ICON = ["M4 7h16", "M4 12h16", "M4 17h16"];
 
 /** @typedef {{ engage: string | null }} Links */
-
-/**
- * The tools the switcher offers: Guardian, and Engage when its address is configured.
- * @param {Links} links
- * @returns {import("./switcher.js").App[]}
- */
-export const switcherApps = ({ engage }) => [
-  ...(engage
-    ? [
-        {
-          letter: /** @type {const} */ ("e"),
-          name: "Engage",
-          description: "Feedback, releases and health",
-          href: engage,
-        },
-      ]
-    : []),
-  { letter: "g", name: "Guardian", description: "Standards across every repository", href: "/" },
-];
 
 /**
  * @param {{ status: string }[] | null} results
@@ -52,8 +32,7 @@ export function sweepLine(results, standard) {
  * @returns {{ root: HTMLElement, nav: HTMLElement, main: HTMLElement, closeMenu: () => void, update: (state: { links: Links, sweep: { at: string | null, standard: string | null } }) => void }}
  */
 export function renderShell() {
-  const switcher = renderSwitcher({ letter: "g", name: "Guardian" });
-  switcher.update(switcherApps({ engage: null }));
+  const brand = h("span", { class: "cs-brand" }, mark("g"), "Guardian");
   const end = h("div", { class: "cs-topbar-end" });
   const nav = h("nav", { class: "cs-nav", id: "main-nav", "aria-label": "Main" });
   const main = h("main", { class: "cs-main", id: "main", tabindex: "-1" });
@@ -76,7 +55,7 @@ export function renderShell() {
     },
     icon(...MENU_ICON),
   );
-  const root = h("div", { class: "cs-app" }, h("header", { class: "cs-topbar" }, menu, switcher.root, end), body);
+  const root = h("div", { class: "cs-app" }, h("header", { class: "cs-topbar" }, menu, brand, end), body);
 
   return {
     root,
@@ -88,7 +67,15 @@ export function renderShell() {
       menu.focus();
     },
     update({ links, sweep }) {
-      switcher.update(switcherApps(links));
+      const engage =
+        links.engage &&
+        h(
+          "a",
+          { class: "cs-nav-item nav-tool", href: links.engage },
+          mark("e"),
+          h("span", { class: "cs-nav-text" }, "Engage"),
+        );
+      nav.replaceChildren(...nav.querySelectorAll(".cs-nav-item:not(.nav-tool)"), ...(engage ? [engage] : []));
       const swept = sweep.at ? `Swept ${when(sweep.at)}` : "Not swept yet";
       end.replaceChildren(
         h(

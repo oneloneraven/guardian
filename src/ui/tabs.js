@@ -89,6 +89,6 @@ export function renderTabs(views, { nav, closeMenu }, start) {
     signal: listening.signal,
   });
   const all = [...parts.values()];
-  nav.replaceChildren(...all.map(part => part.link));
+  nav.replaceChildren(...all.map(part => part.link), ...nav.querySelectorAll(".nav-tool"));
   return all.map(part => part.panel);
 }

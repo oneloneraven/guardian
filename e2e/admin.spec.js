@@ -83,7 +83,7 @@ describe("the shell", () => {
         await browser.url("/");
         await $("#results").waitForExist();
         const short = $(".cs-topbar-status-short");
-        await expect(short).toHaveText("Swept 27 Nov 2026, 10:15");
+        await expect(short).toHaveText("Last sweep:\n2026-11-27 10:15");
         expect(await browser.execute(el => el.scrollWidth > el.clientWidth, await short)).toBe(false);
         await expect($(".cs-brand")).toHaveText("Guardian");
         await expect($(".cs-brand .cs-mark")).not.toBeDisplayed();

@@ -1,6 +1,6 @@
 import { h, icon, mark } from "./dom.js";
 import { flock } from "./flock.js";
-import { when } from "./when.js";
+import { when, whenShort } from "./when.js";
 
 const AWAY_ICON = ["M8 16 16.5 7.5", "M9 7h8v8"];
 const MENU_ICON = ["M4 7h16", "M4 12h16", "M4 17h16"];
@@ -86,7 +86,7 @@ export function renderShell() {
           h(
             "span",
             { class: "cs-topbar-status-short", "aria-hidden": "true" },
-            sweep.at ? ["Swept ", h("span", { class: "swept-at" }, when(sweep.at))] : swept,
+            sweep.at ? [h("span", null, "Last sweep:"), h("span", null, whenShort(sweep.at))] : swept,
           ),
         ),
       );

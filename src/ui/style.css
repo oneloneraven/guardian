@@ -216,10 +216,9 @@ h2:focus {
 
   .cs-topbar-status-short {
     text-align: right;
-    white-space: normal;
   }
 
-  .swept-at {
-    white-space: nowrap;
+  .cs-topbar-status-short > span {
+    display: block;
   }
 }

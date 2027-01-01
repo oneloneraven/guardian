@@ -1,6 +1,8 @@
 import { h, icon, mark } from "./dom.js";
-import { when } from "./when.js";
+import { flock } from "./flock.js";
+import { when, whenShort } from "./when.js";
 
+const AWAY_ICON = ["M8 16 16.5 7.5", "M9 7h8v8"];
 const MENU_ICON = ["M4 7h16", "M4 12h16", "M4 17h16"];
 
 /** @typedef {{ engage: string | null }} Links */
@@ -55,7 +57,7 @@ export function renderShell() {
     },
     icon(...MENU_ICON),
   );
-  const root = h("div", { class: "cs-app" }, h("header", { class: "cs-topbar" }, menu, brand, end), body);
+  const root = h("div", { class: "cs-app" }, h("header", { class: "cs-topbar" }, flock(), menu, brand, end), body);
 
   return {
     root,
@@ -68,13 +70,7 @@ export function renderShell() {
     },
     update({ links, sweep }) {
       const engage =
-        links.engage &&
-        h(
-          "a",
-          { class: "cs-nav-item nav-tool", href: links.engage },
-          mark("e"),
-          h("span", { class: "cs-nav-text" }, "Engage"),
-        );
+        links.engage && h("a", { class: "cs-nav-item nav-tool", href: links.engage }, "Engage", icon(...AWAY_ICON));
       nav.replaceChildren(...nav.querySelectorAll(".cs-nav-item:not(.nav-tool)"), ...(engage ? [engage] : []));
       const swept = sweep.at ? `Swept ${when(sweep.at)}` : "Not swept yet";
       end.replaceChildren(
@@ -87,7 +83,11 @@ export function renderShell() {
             sweep.at ? ["Swept ", h("time", { datetime: sweep.at }, when(sweep.at))] : swept,
             ` · ${sweep.standard ? `Standard ${sweep.standard}` : "No standard in use"}`,
           ),
-          h("span", { class: "cs-topbar-status-short", "aria-hidden": "true" }, swept),
+          h(
+            "span",
+            { class: "cs-topbar-status-short", "aria-hidden": "true" },
+            sweep.at ? [h("span", null, "Last sweep:"), h("span", null, whenShort(sweep.at))] : swept,
+          ),
         ),
       );
     },

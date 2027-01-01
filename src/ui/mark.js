@@ -1,15 +1,4 @@
 const SYMBOLS = `
-  <symbol id="mark-e" viewBox="0 0 64 64">
-    <defs>
-    <linearGradient id="fire-e" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#ff3d1f"/>
-    <stop offset="0.55" stop-color="#ff8a1a"/>
-    <stop offset="1" stop-color="#ffd23f"/>
-    </linearGradient>
-    </defs>
-    <rect width="64" height="64" rx="14" fill="url(#fire-e)"/>
-    <path fill="#1a1206" d="M 21.744024,47.18 V 16.82 h 7.452 v 30.36 z m 5.566,0 v -6.21 h 16.146 v 6.21 z m 0,-12.512 v -5.566 h 14.03 v 5.566 z m 0,-11.638 v -6.21 h 16.146 v 6.21 z"/>
-  </symbol>
   <symbol id="mark-g" viewBox="0 0 64 64">
     <defs>
     <linearGradient id="fire-g" x1="0" y1="0" x2="1" y2="1">

@@ -159,12 +159,66 @@ h2:focus {
   overflow: hidden;
 }
 
-/* The other tool, below the views. */
-.nav-tool {
-  margin-top: 12px;
+/* A way out to the other tool, below the views and plainer than one of them. */
+.cs-nav > .nav-tool {
+  gap: 4px;
+  margin-top: var(--step-3);
+  color: var(--muted);
+  font-size: var(--text-small);
 }
 
-.nav-tool .cs-mark {
-  width: 16px;
-  height: 16px;
+.nav-tool svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cs-topbar {
+  position: relative;
+}
+
+.flock {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .cs-topbar {
+    gap: var(--step-2);
+    height: 72px;
+    overflow: hidden;
+  }
+
+  .cs-topbar > .flock {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--text);
+    opacity: 0.06;
+  }
+
+  .cs-topbar > .cs-menu,
+  .cs-topbar > .cs-brand,
+  .cs-topbar > .cs-topbar-end {
+    position: relative;
+  }
+
+  .cs-topbar > .cs-brand {
+    background: linear-gradient(90deg, var(--flame), var(--attention), var(--gold)) text;
+    color: transparent;
+    font: 700 34px/44px var(--font-display);
+    letter-spacing: -0.035em;
+  }
+
+  .cs-topbar > .cs-brand .cs-mark {
+    display: none;
+  }
+
+  .cs-topbar-status-short {
+    text-align: right;
+  }
+
+  .cs-topbar-status-short > span {
+    display: block;
+  }
 }

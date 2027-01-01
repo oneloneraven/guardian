@@ -61,7 +61,7 @@ export function icon(...paths) {
 
 /**
  * A mark from the page's sprite, drawn in the top bar.
- * @param {"e" | "g"} letter
+ * @param {"g"} letter
  */
 export function mark(letter) {
   const svg = document.createElementNS(SVG, "svg");

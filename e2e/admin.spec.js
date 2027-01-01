@@ -62,6 +62,7 @@ describe("the shell", () => {
     await expect($(".cs-brand")).toHaveText("Guardian");
     await expect($(".cs-topbar-status-text")).toHaveText("Swept 27 Nov 2026, 10:15 · Standard v1.18.0");
     await expect($(".cs-topbar-status-short")).not.toBeDisplayed();
+    await expect($(".cs-topbar .flock")).not.toBeDisplayed();
   });
 
   it("links to Engage below the views", async () => {
@@ -70,6 +71,7 @@ describe("the shell", () => {
     await $("#results").waitForExist();
     await expect(engageLink()).toHaveText("Engage");
     await expect(engageLink()).toHaveAttribute("href", SETTINGS.links.engage);
+    await expect(engageLink().$(".cs-mark")).not.toBeExisting();
     await expect($(".cs-nav > :last-child")).toHaveElementClass("nav-tool");
   });
 
@@ -81,9 +83,19 @@ describe("the shell", () => {
         await browser.url("/");
         await $("#results").waitForExist();
         const short = $(".cs-topbar-status-short");
-        await expect(short).toHaveText("Swept 27 Nov 2026, 10:15");
+        await expect(short).toHaveText("Last sweep:\n2026-11-27 10:15");
         expect(await browser.execute(el => el.scrollWidth > el.clientWidth, await short)).toBe(false);
         await expect($(".cs-brand")).toHaveText("Guardian");
+        await expect($(".cs-brand .cs-mark")).not.toBeDisplayed();
+        await expect($(".cs-topbar .flock")).toBeDisplayed();
+        expect(
+          await browser.execute(() => {
+            const [name, end] = [".cs-brand", ".cs-topbar-end"].map(s =>
+              document.querySelector(s).getBoundingClientRect(),
+            );
+            return name.right <= end.left && end.right <= innerWidth;
+          }),
+        ).toBe(true);
         await $(".cs-menu").click();
         await expect(engageLink()).toBeDisplayed();
         expect(

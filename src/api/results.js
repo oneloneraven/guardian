@@ -1,4 +1,4 @@
-import { linksFor } from "../results/links.js";
+import { linkedResults } from "../results/links.js";
 import { listResults, loadTitles, withFixes } from "../results/read.js";
 
 /** @typedef {Parameters<typeof loadTitles>[0]} ResultsEnv */
@@ -10,16 +10,15 @@ const HEADERS = { "Cache-Control": "no-store" };
 const reply = (status, body, extra = {}) => Response.json(body, { status, headers: { ...HEADERS, ...extra } });
 
 /**
- * Each result with where in Guardian to fix it, as paths on the admin page.
+ * Each result with where in Guardian to fix it, as paths on the admin page, and each unexpected App by itself.
  * @param {ResultsEnv} env
  * @param {Awaited<ReturnType<typeof loadTitles>>} catalogue
  * @param {string} [repository]
  */
-const linkedResults = async (env, { titles, steps }, repository) =>
-  withFixes(await listResults(env, titles, repository), steps).map(result => {
-    const { waitingOnRecord, ...row } = result;
-    return { ...row, ...linksFor(result) };
-  });
+const readResults = async (env, { titles, steps }, repository) =>
+  withFixes(await listResults(env, titles, repository), steps)
+    .flatMap(linkedResults)
+    .map(({ waitingOnRecord, ...row }) => row);
 
 /** @param {string} segment */
 function decode(segment) {
@@ -43,11 +42,11 @@ export async function routeResults(request, env) {
   const catalogue = await loadTitles(env);
   const { version } = catalogue;
   if (match[1] === undefined) {
-    return reply(200, { standard: version ? { version } : null, results: await linkedResults(env, catalogue) });
+    return reply(200, { standard: version ? { version } : null, results: await readResults(env, catalogue) });
   }
   const repository = decode(match[1]);
   if (repository === null || !REPOSITORY_NAME.test(repository)) return reply(404, { error: "Not found" });
-  const results = await linkedResults(env, catalogue, repository);
+  const results = await readResults(env, catalogue, repository);
   const known =
     results.length > 0 || (await env.DB.prepare("SELECT 1 FROM repositories WHERE name = ?1").bind(repository).first());
   if (!known) return reply(404, { error: "Not found" });
